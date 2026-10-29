@@ -7,6 +7,7 @@ import type { MatchInput } from "@/lib/db/matches";
 import { useT, type MessageKey } from "@/i18n";
 import type { Competition, Match } from "@/types";
 import { FORMAT_KEYS, FORMATS, type GameFormat } from "@/features/formats/config";
+import { PUBLIC_DISCOVERY_ENABLED } from "@/lib/config/features";
 
 const COMPETITIONS: { id: Competition; label: MessageKey }[] = [
   { id: "league", label: "comp.league" }, { id: "cup", label: "comp.cup" },
@@ -42,7 +43,8 @@ export function MatchForm({ initial, defaultFormat = "11v11", onSubmit, onCancel
     setBusy(true);
     setError("");
     try {
-      await onSubmit({ opponent, kickoff, venue, competition, isHome, durationMinutes: minutes, format, isPublic, notes: notes || null });
+      await onSubmit({ opponent, kickoff, venue, competition, isHome, durationMinutes: minutes, format,
+        isPublic: PUBLIC_DISCOVERY_ENABLED ? isPublic : (initial?.isPublic ?? false), notes: notes || null });
     } catch (err) {
       setError(friendlyError(err, t("f.errSave")));
       setBusy(false);
@@ -78,10 +80,10 @@ export function MatchForm({ initial, defaultFormat = "11v11", onSubmit, onCancel
         ))}
       </div>
       <Field label={t("f.notes")}><textarea className="input-field" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} /></Field>
-      <label className="surface p-3 flex items-start gap-3 cursor-pointer">
+      {PUBLIC_DISCOVERY_ENABLED && <label className="surface p-3 flex items-start gap-3 cursor-pointer">
         <input type="checkbox" className="mt-1 w-5 h-5 accent-white shrink-0" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
         <span><span className="block text-sm font-medium">{t("pub.scheduleToggle")}</span><span className="block text-xs text-pitch-400 mt-0.5">{t("pub.scheduleHelp")}</span></span>
-      </label>
+      </label>}
       {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
       <div className="flex gap-2 justify-end">
         <button type="button" className="btn-ghost" onClick={onCancel}>{t("c.cancel")}</button>

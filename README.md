@@ -11,6 +11,7 @@ Built for "I have 5 minutes before kick-off". Next.js 16 · Supabase (Postgres) 
 4. **Env vars:** copy `.env.local.example` to `.env.local` and fill it in
    (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and the **server-only** `SUPABASE_SERVICE_ROLE_KEY`, plus any long random `LINK_HASH_SALT`).
    Set the same variables on your host (e.g. Vercel). Never expose the service-role key to the browser.
+   To run the admin app without the public landing page, team profiles, team discovery, open matches, or opponent challenges, set `NEXT_PUBLIC_ENABLE_PUBLIC_DISCOVERY=false` and rebuild/redeploy. Visitors to `/` are sent to login. It defaults to `true` to preserve existing installs. Player availability links (`/a/<token>`) continue to work.
 5. `npm install && npm run dev`, open the app, **New club** → create your account and club.
 6. *(Free plan)* Supabase pauses a project after a week of no use. Set the GitHub repository variable `APP_URL`; `.github/workflows/keepalive.yml` then pings `/api/keepalive` twice a week.
 

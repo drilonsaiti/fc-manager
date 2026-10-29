@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { LANGS, setLang, trIn, useT, type Lang } from "@/i18n";
 import { useAuth } from "@/contexts/AuthContext";
+import { PUBLIC_DISCOVERY_ENABLED } from "@/lib/config/features";
 import { LangSwitch } from "@/components/ui/LangSwitch";
 import { Lines } from "./Lines";
 import { FormationBoard } from "./FormationBoard";
@@ -96,7 +97,7 @@ export function Landing() {
         <nav className="links" aria-label="Sections">
           <a href="#features">{t("lp.nav.features")}</a>
           <a href="#how">{t("lp.nav.how")}</a>
-          <Link href="/teams">{t("lp.nav.teams")}</Link>
+          {PUBLIC_DISCOVERY_ENABLED && <Link href="/teams">{t("lp.nav.teams")}</Link>}
         </nav>
         <div className="right">
           <LangSwitch />

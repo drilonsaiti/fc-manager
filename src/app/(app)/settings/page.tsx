@@ -14,6 +14,7 @@ import { useT } from "@/i18n";
 import type { Role, Team } from "@/types";
 import { FORMAT_KEYS, type GameFormat } from "@/features/formats/config";
 import { safeImageUrl } from "@/lib/utils/safeImageUrl";
+import { PUBLIC_DISCOVERY_ENABLED } from "@/lib/config/features";
 
 interface ProfileDraft {
   isPublic: boolean; slug: string; defaultFormat: GameFormat; formats: GameFormat[]; logoUrl: string;
@@ -70,7 +71,7 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {isOwner && <PublicProfileSettings key={team.id} team={team} reload={reload} />}
+      {isOwner && PUBLIC_DISCOVERY_ENABLED && <PublicProfileSettings key={team.id} team={team} reload={reload} />}
 
       {isOwner && (
         <section className="space-y-2">

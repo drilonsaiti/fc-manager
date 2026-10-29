@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { serviceClient } from "@/lib/supabase/server";
+import { PUBLIC_DISCOVERY_ENABLED } from "@/lib/config/features";
 
 export const dynamic = "force-dynamic";
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" } });
@@ -15,6 +16,7 @@ const dateEnd = (v: string | null) => {
 };
 
 export async function GET(req: NextRequest) {
+  if (!PUBLIC_DISCOVERY_ENABLED) return json({ error: "not_found" }, 404);
   const q = req.nextUrl.searchParams;
   const action = q.get("action");
   const db = serviceClient();

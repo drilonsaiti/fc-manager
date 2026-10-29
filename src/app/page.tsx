@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Landing } from "@/components/landing/Landing";
+import { PUBLIC_DISCOVERY_ENABLED } from "@/lib/config/features";
 
 export const metadata: Metadata = {
   title: { absolute: "FC Manager — team manager for amateur football" },
@@ -7,5 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default function Home() {
+  if (!PUBLIC_DISCOVERY_ENABLED) redirect("/login");
   return <Landing />;
 }

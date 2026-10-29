@@ -4,11 +4,13 @@ import Link from "next/link";
 import { serviceClient } from "@/lib/supabase/server";
 import { TeamProfile } from "@/components/public/TeamProfile";
 import type { PublicMatchRow, PublicTeamRow } from "@/components/public/TeamDiscovery";
+import { PUBLIC_DISCOVERY_ENABLED } from "@/lib/config/features";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
 
 async function load(slug: string) {
+  if (!PUBLIC_DISCOVERY_ENABLED) return null;
   const db = serviceClient();
   const [profileResult, scheduleResult] = await Promise.all([
     db.rpc("public_team_profile", { p_slug: slug }),

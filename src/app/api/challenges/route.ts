@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { clientIp, originAllowed, visitorKey } from "@/lib/public/validate";
 import { requestActor, serviceClient } from "@/lib/supabase/server";
+import { PUBLIC_DISCOVERY_ENABLED } from "@/lib/config/features";
 
 export const dynamic = "force-dynamic";
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -12,6 +13,7 @@ const clientHash = (req: NextRequest) => {
 };
 
 export async function GET(req: NextRequest) {
+  if (!PUBLIC_DISCOVERY_ENABLED) return json({ error: "not_found" }, 404);
   const actor = await requestActor(req);
   const team = req.nextUrl.searchParams.get("team");
   if (!actor) return json({ error: "unauthorized" }, 401);
@@ -22,6 +24,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!PUBLIC_DISCOVERY_ENABLED) return json({ error: "not_found" }, 404);
   if (!originAllowed(req.headers.get("origin"), req.headers.get("host"))) return json({ error: "forbidden" }, 403);
   const actor = await requestActor(req);
   if (!actor) return json({ error: "unauthorized" }, 401);
