@@ -1,3 +1,44 @@
+# Security, performance and UX review (December 2026)
+
+## Do these before deploying
+1. **Supabase SQL editor:** run `supabase/migrations/0006_hardening_indexes.sql`, then `0007_answers_founder_invites.sql`.
+2. **Supabase → Authentication → Providers → Email:** set the minimum password length to **8**.
+3. *(Recommended)* **CAPTCHA:** create a free Cloudflare Turnstile widget, enable CAPTCHA (Turnstile + secret key) in
+   Supabase → Authentication → Attack Protection, and set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` on your host. Both or neither.
+4. `npm install` (Next.js 16.5.3 fixes a critical advisory; fonts are now npm packages).
+
+## Security
+- Next.js 16.3.8 → 16.5.3 (remote-code-execution advisory) and DOMPurify updated: `npm audit` is clean.
+- Internal `app.*` helpers (roster, personal codes, rate limiter) are no longer callable by signed-in users.
+- Owners can update only a member's role and the team profile columns (not `user_id`, `team_id`, `created_by`).
+- The club founder cannot be demoted or removed by another owner.
+- Per-device rate limiting no longer trusts the client-supplied start of `X-Forwarded-For`.
+- Security headers on every page (no framing, nosniff, HSTS, referrer and permissions policies); player links send no referrer.
+- The personal `?p=` code is removed from the address bar once the phone has remembered it.
+- New accounts need 8+ character passwords; optional Turnstile CAPTCHA on sign-in and sign-up.
+
+## Bugs
+- Away matches: the live score is shown in the same order as the team names.
+- "Their goal" can no longer be recorded twice by a double tap; deleting a timeline event asks first.
+- A live match refreshes every 15 s, so a second coach's phone stays in sync.
+- Unsaved lineup edits survive switching tabs, and the browser warns before closing the page.
+- Public schedules work whatever the slug's letter case; discovery errors are no longer cached by the CDN.
+- An invite code is not used up by someone who is already in the club.
+
+## Performance
+- The player link page no longer downloads the Supabase client: 278 KB → 216 KB of JavaScript (gzip).
+- 12 missing foreign-key indexes (player deletes/archiving no longer scan whole tables).
+- Fonts are self-hosted (no render-blocking request to Google, no visitor IPs sent to Google).
+- Stats and team export fetch in parallel.
+
+## UX and accessibility
+- Personal links show the answer the player already gave.
+- Dialogs trap and restore keyboard focus; translated Close button; visible focus on inputs; labelled login fields.
+
+## Repo
+- GitHub Actions CI: lint, type-check, tests, audit and build on every push and pull request.
+- `.idea/` and `tsconfig.tsbuildinfo` are no longer tracked.
+
 # What changed (Sprint 0 + 1)
 
 ## Do these before using it

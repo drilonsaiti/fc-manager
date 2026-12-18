@@ -28,7 +28,16 @@ function readMemory(teamId: string): Remembered | null {
     return v && typeof v.id === "string" ? { id: v.id, code: typeof v.code === "string" ? v.code : null } : null;
   } catch { return null; }
 }
-function writeMemory(teamId: string, v: Remembered) { try { localStorage.setItem(memKey(teamId), JSON.stringify(v)); } catch { /* ignore */ } }
+function writeMemory(teamId: string, v: Remembered): boolean {
+  try { localStorage.setItem(memKey(teamId), JSON.stringify(v)); return true; } catch { return false; }
+}
+function stripCodeFromUrl() {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("p");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  } catch { /* ignore */ }
+}
 function forgetMemory(teamId: string) { try { localStorage.removeItem(memKey(teamId)); } catch { /* ignore */ } }
 
 const savedKey = (kind: PublicEvent["kind"], s: AvailabilityStatus): MessageKey =>
@@ -42,6 +51,8 @@ export default function PublicAvailabilityPage() {
   /** Personal code from the link (?p=) or remembered on this phone. It travels with every answer. */
   const [code, setCode] = useState<string | null>(null);
   const [answer, setAnswer] = useState<AvailabilityStatus | null>(null);
+  /** True once an answer was sent from this page (vs. one loaded from an earlier visit). */
+  const [justSaved, setJustSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [trap, setTrap] = useState("");
@@ -77,7 +88,14 @@ export default function PublicAvailabilityPage() {
             known = { id: saved.id, code: null };
           }
         }
-        if (known) { setMe(known.id); setCode(known.code); writeMemory(event.teamId, known); }
+        if (known) {
+          setMe(known.id); setCode(known.code);
+          // A personal link tells us what this player answered before, so they see it straight away.
+          if (known.code && event.myStatus) setAnswer(event.myStatus);
+          // The personal code is a secret: once this phone remembers it, take it out of the address
+          // bar so it does not end up in screenshots, a re-shared link or the browser history.
+          if (writeMemory(event.teamId, known) && fromLink && known.code === fromLink) stripCodeFromUrl();
+        }
         setLoad({ state: "ready", event });
       } catch {
         if (!cancelled) setLoad({ state: "error" });
@@ -90,6 +108,7 @@ export default function PublicAvailabilityPage() {
     setMe(id);
     setCode(null);
     setAnswer(null);
+    setJustSaved(false);
     setError("");
     if (load.state === "ready") { if (id) writeMemory(load.event.teamId, { id, code: null }); else forgetMemory(load.event.teamId); }
   }
@@ -104,7 +123,7 @@ export default function PublicAvailabilityPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ playerId: me, status, code, website: trap, elapsedMs: since(shownAt.current) }),
       });
-      if (res.ok) setAnswer(status);
+      if (res.ok) { setAnswer(status); setJustSaved(true); }
       else if (res.status === 409) setError(t("pub.errClosed"));
       else if (res.status === 429) setError(t("pub.errRate"));
       else setError(t("pub.errSave"));
@@ -182,7 +201,12 @@ export default function PublicAvailabilityPage() {
                 </button>
               ))}
             </div>
-            {answer && <p role="status" className="mt-4 text-center text-green-400 font-medium">✓ {t(savedKey(event.kind, answer))}. {t("pub.canChange")}</p>}
+            {answer && justSaved && <p role="status" className="mt-4 text-center text-green-400 font-medium">✓ {t(savedKey(event.kind, answer))}. {t("pub.canChange")}</p>}
+            {answer && !justSaved && (
+              <p role="status" className="mt-4 text-center text-pitch-300 text-sm">
+                {t("pub.current", { answer: t(OPTIONS.find((o) => o.status === answer)!.label) })}
+              </p>
+            )}
             {error && <p role="alert" className="mt-4 text-center text-red-400 text-sm">{error}</p>}
           </>
         )}

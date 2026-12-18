@@ -1,8 +1,17 @@
 "use client";
 import { useEffect, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 import { SWRConfig } from "swr";
-import { AuthProvider } from "@/contexts/AuthContext";
 import { useLang } from "@/i18n";
+
+/**
+ * The auth provider pulls in supabase-js (the largest client dependency). The public player
+ * page (/a/<token>) — the page most people open, usually on a phone straight from a group chat —
+ * never signs anyone in, so it is rendered without it and never downloads that code.
+ */
+const AuthProvider = dynamic(() => import("@/contexts/AuthContext").then((m) => m.AuthProvider));
+const needsAuth = (path: string | null) => !path?.startsWith("/a/");
 
 /** Keeps <html lang> in step with the chosen language. */
 function HtmlLang() {
@@ -12,6 +21,7 @@ function HtmlLang() {
 }
 
 export function AppProviders({ children }: { children: ReactNode }) {
+  const path = usePathname();
   return (
     <SWRConfig value={{
       dedupingInterval: 3000,
@@ -22,7 +32,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       revalidateOnReconnect: false,
     }}>
       <HtmlLang />
-      <AuthProvider>{children}</AuthProvider>
+      {needsAuth(path) ? <AuthProvider>{children}</AuthProvider> : children}
     </SWRConfig>
   );
 }

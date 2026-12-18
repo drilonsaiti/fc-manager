@@ -8,6 +8,8 @@ export interface Team {
   isPublic: boolean; slug: string | null; logoUrl: string | null; city: string; formats: GameFormat[];
   level: string; bio: string; contactPreference: "in_app" | "email" | "phone";
   publicSchedule: boolean; publicRosterCount: boolean; publicContact: boolean;
+  /** The user who created the club. Other owners cannot demote or remove them. */
+  createdBy: string | null;
 }
 
 export interface Member {
@@ -151,5 +153,7 @@ export interface PublicEvent {
   strict: boolean;
   /** Set when the link carried a valid personal code. */
   me: { id: string; name: string; number: number | null } | null;
+  /** The answer this player already gave. Only sent with a valid personal code. */
+  myStatus?: AvailabilityStatus | null;
   roster: { id: string; name: string; number: number | null }[];
 }

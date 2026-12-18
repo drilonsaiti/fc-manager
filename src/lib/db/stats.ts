@@ -21,10 +21,14 @@ export async function fetchSeasonStats(teamId: string, seasonId: string): Promis
 
 /** Sessions held so far this season, and how many each player attended. */
 export async function fetchTrainingAttendance(teamId: string, seasonId: string): Promise<{ held: number; attended: Map<string, number> }> {
-  const held = await supabase().from("trainings").select("id", { count: "exact", head: true })
-    .eq("team_id", teamId).eq("season_id", seasonId).lt("starts_at", new Date().toISOString());
+  // Independent requests: run them together instead of one after the other.
+  const [held, attendance] = await Promise.all([
+    supabase().from("trainings").select("id", { count: "exact", head: true })
+      .eq("team_id", teamId).eq("season_id", seasonId).lt("starts_at", new Date().toISOString()),
+    supabase().from("season_training_attendance").select("player_id, attended")
+      .eq("team_id", teamId).eq("season_id", seasonId),
+  ]);
   if (held.error) throw held.error;
-  const rows = unwrap(await supabase().from("season_training_attendance").select("player_id, attended")
-    .eq("team_id", teamId).eq("season_id", seasonId)) as { player_id: string; attended: number }[];
+  const rows = unwrap(attendance) as { player_id: string; attended: number }[];
   return { held: held.count ?? 0, attended: new Map(rows.map((r) => [r.player_id, r.attended])) };
 }

@@ -6,8 +6,8 @@ Built for "I have 5 minutes before kick-off". Next.js 16 · Supabase (Postgres) 
 ## Set up (about 10 minutes, all free)
 
 1. **Create a Supabase project** (free plan).
-2. **Run the schema:** Supabase → SQL Editor → paste `supabase/migrations/0001_init.sql` → Run, then `0002_personal_links_multi_team.sql` → Run. *(Already running 0001? Only run 0002.)*
-3. **Auth settings:** Authentication → Providers → Email → turn **off "Confirm email"** (coaches sign up with email + password; players never sign up). Optionally turn on CAPTCHA under Authentication → Attack Protection.
+2. **Run the schema:** Supabase → SQL Editor → run every file in `supabase/migrations/` in order (`0001_init.sql` … `0006_hardening_indexes.sql`). *(Upgrading? Run only the files after the last one you ran.)*
+3. **Auth settings:** Authentication → Providers → Email → turn **off "Confirm email"** (coaches sign up with email + password; players never sign up) and set **minimum password length to 8** (the sign-up form asks for 8+; older 6-character passwords can still sign in). Recommended: under Authentication → Attack Protection turn on **CAPTCHA** with provider **Cloudflare Turnstile** (free) and paste its secret key, then set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (step 4) to the matching site key. Turn on both or neither: with only the Supabase side on, nobody can sign in.
 4. **Env vars:** copy `.env.local.example` to `.env.local` and fill it in
    (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and the **server-only** `SUPABASE_SERVICE_ROLE_KEY`, plus any long random `LINK_HASH_SALT`).
    Set the same variables on your host (e.g. Vercel). Never expose the service-role key to the browser.
@@ -40,7 +40,9 @@ The browser never talks to the public tables: only the server route, using the s
 Every table carries `team_id`; Row Level Security restricts reads to club members and writes to owner/coach/staff. Composite foreign keys make cross-club references impossible. Tested against a real Postgres engine (`npm test`).
 
 ## Scripts
-`npm run dev` · `npm run lint` · `npm test` (160+ tests incl. SQL/RLS) · `npm run build`
+`npm run dev` · `npm run lint` · `npm test` (200+ tests incl. SQL/RLS) · `npm run build`
+
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, type-check, tests and a production build on every push and pull request.
 
 ## Not included on purpose
 Transfers, finances, player attributes/ratings, match simulation.

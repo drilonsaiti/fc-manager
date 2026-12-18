@@ -60,9 +60,18 @@ export function visitorKey(ip: string | null, salt: string): string {
   return createHash("sha256").update(`${salt}|${ip ?? "unknown"}`).digest("hex").slice(0, 32);
 }
 
-/** First address from x-forwarded-for, else x-real-ip. */
+/**
+ * The client address as seen by the platform's own proxy. Headers set by the proxy come first
+ * (Vercel, then the common X-Real-IP). In X-Forwarded-For the left-most entries are whatever the
+ * client sent, so only the right-most one (appended by the nearest proxy) is trusted; taking the
+ * first one would let anyone dodge the per-device rate limit by sending a fake header.
+ */
 export function clientIp(headers: { get(name: string): string | null }): string | null {
+  const vercel = headers.get("x-vercel-forwarded-for")?.split(",")[0].trim();
+  if (vercel) return vercel;
+  const real = headers.get("x-real-ip")?.trim();
+  if (real) return real;
   const fwd = headers.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0].trim() || null;
-  return headers.get("x-real-ip");
+  if (fwd) return fwd.split(",").map((s) => s.trim()).filter(Boolean).at(-1) ?? null;
+  return null;
 }

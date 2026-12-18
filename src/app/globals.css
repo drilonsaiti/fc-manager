@@ -18,9 +18,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 @layer components {
   .surface { background: #111; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; }
   .surface-2 { background: #1a1a1a; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; }
-  .btn-primary { @apply bg-white text-black font-medium px-4 py-2 rounded-lg text-sm hover:bg-gray-100 active:scale-95 transition-all duration-150; }
-  .btn-ghost { @apply text-pitch-400 font-medium px-4 py-2 rounded-lg text-sm hover:bg-white/5 hover:text-white active:scale-95 transition-all duration-150; }
-  .input-field { @apply w-full bg-pitch-800 border border-pitch-700 rounded-lg px-4 py-3 text-white placeholder-pitch-500 text-sm focus:outline-none focus:border-white/30 transition-colors; }
+  /* Only the properties that actually change are animated (transition-all also animates layout). */
+  .btn-primary { @apply bg-white text-black font-medium px-4 py-2 rounded-lg text-sm hover:bg-gray-100 active:scale-95 transition-[background-color,color,transform,opacity] duration-150; }
+  .btn-ghost { @apply text-pitch-400 font-medium px-4 py-2 rounded-lg text-sm hover:bg-white/5 hover:text-white active:scale-95 transition-[background-color,color,transform,opacity] duration-150; }
+  /* Keyboard focus must be clearly visible: a faint border change alone is not enough. */
+  .input-field { @apply w-full bg-pitch-800 border border-pitch-700 rounded-lg px-4 py-3 text-white placeholder-pitch-500 text-sm focus:outline-none focus:border-white/60 focus-visible:ring-2 focus-visible:ring-white/40 transition-colors; }
   .badge { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium; }
   .stat-card { background: #111; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px; }
 }

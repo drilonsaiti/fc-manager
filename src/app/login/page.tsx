@@ -8,8 +8,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils/cn";
 import { useT, type MessageKey } from "@/i18n";
 import { LangSwitch } from "@/components/ui/LangSwitch";
+import { CAPTCHA_ENABLED, Turnstile } from "@/components/ui/Turnstile";
 
 type Mode = "signin" | "create" | "join";
+
+/** New accounts need at least this many characters (set the same in Supabase → Auth → Email). */
+const MIN_PASSWORD = 8;
 
 const TABS: { id: Mode; label: MessageKey }[] = [
   { id: "signin", label: "login.signin" },
@@ -37,6 +41,8 @@ function Login() {
   const [code, setCode] = useState(() => params.get("code") ?? "");
   const [trap, setTrap] = useState(""); // honeypot: people never see or fill this
   const shownAt = useRef(0);
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   useEffect(() => { shownAt.current = Date.now(); }, []);
 
@@ -56,6 +62,10 @@ function Login() {
       return;
     }
 
+    const needsAuthCall = !(userId && mode !== "signin");
+    if (needsAuthCall && CAPTCHA_ENABLED && !captcha) { setError(t("login.errCaptcha")); return; }
+    const captchaToken = captcha ?? undefined;
+
     setBusy(true);
     try {
       const auth = supabase().auth;
@@ -65,13 +75,14 @@ function Login() {
         if (mode === "create") { if (!club.trim()) throw new Error(t("login.errClub")); await createTeam(club.trim(), name.trim()); }
         else { if (!code.trim()) throw new Error(t("login.errCode")); await joinTeam(code.trim(), name.trim()); }
       } else if (mode === "signin") {
-        const { error: err } = await auth.signInWithPassword({ email: email.trim(), password });
+        const { error: err } = await auth.signInWithPassword({ email: email.trim(), password, options: { captchaToken } });
         if (err) throw err;
       } else {
         if (!name.trim()) throw new Error(t("login.errName"));
         if (mode === "create" && !club.trim()) throw new Error(t("login.errClub"));
         if (mode === "join" && !code.trim()) throw new Error(t("login.errCode"));
-        const { data, error: err } = await auth.signUp({ email: email.trim(), password });
+        if (password.length < MIN_PASSWORD) throw new Error(t("err.shortPassword"));
+        const { data, error: err } = await auth.signUp({ email: email.trim(), password, options: { captchaToken } });
         if (err) throw err;
         if (!data.session) {
           throw new Error("Email not confirmed");
@@ -84,6 +95,8 @@ function Login() {
     } catch (err) {
       setError(friendlyError(err, err instanceof Error ? err.message : undefined));
       setBusy(false);
+      // A CAPTCHA token works once: get a fresh one for the next try.
+      if (needsAuthCall && CAPTCHA_ENABLED) setCaptchaReset((n) => n + 1);
     }
   }
 
@@ -118,24 +131,28 @@ function Login() {
 
         <form onSubmit={submit} className="surface p-5 space-y-3">
           {mode !== "signin" && (
-            <input className="input-field" placeholder={t("login.name")} value={name} autoComplete="name"
+            <input className="input-field" aria-label={t("login.name")} name="name" placeholder={t("login.name")} value={name} autoComplete="name"
               onChange={(e) => setName(e.target.value)} maxLength={60} />
           )}
           {mode === "create" && (
-            <input className="input-field" placeholder={t("login.club")} value={club}
+            <input className="input-field" aria-label={t("login.club")} name="club" autoComplete="organization" placeholder={t("login.club")} value={club}
               onChange={(e) => setClub(e.target.value)} maxLength={60} />
           )}
           {mode === "join" && (
-            <input className="input-field font-mono tracking-wider" placeholder={t("login.code")} value={code}
-              onChange={(e) => setCode(e.target.value)} autoCapitalize="none" autoComplete="off" />
+            <input className="input-field font-mono tracking-wider" aria-label={t("login.code")} name="invite-code" placeholder={t("login.code")} value={code}
+              onChange={(e) => setCode(e.target.value)} autoCapitalize="none" autoComplete="off" spellCheck={false} />
           )}
           {!(userId && mode !== "signin") && (
             <>
-              <input className="input-field" type="email" placeholder={t("login.email")} value={email} required
+              <input className="input-field" type="email" name="email" aria-label={t("login.email")} spellCheck={false} placeholder={t("login.email")} value={email} required
                 autoComplete="email" onChange={(e) => setEmail(e.target.value)} />
-              <input className="input-field" type="password" placeholder={t("login.password")} value={password}
-                required minLength={6} autoComplete={mode === "signin" ? "current-password" : "new-password"}
+              <input className="input-field" type="password" name="password"
+                aria-label={t(mode === "signin" ? "login.password" : "login.passwordNew")}
+                placeholder={t(mode === "signin" ? "login.password" : "login.passwordNew")} value={password}
+                // Sign-in accepts older 6-character passwords; new accounts need 8+.
+                required minLength={mode === "signin" ? 1 : MIN_PASSWORD} autoComplete={mode === "signin" ? "current-password" : "new-password"}
                 onChange={(e) => setPassword(e.target.value)} />
+              <Turnstile onToken={setCaptcha} resetKey={captchaReset} action={mode === "signin" ? "login" : "signup"} />
             </>
           )}
 

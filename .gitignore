@@ -8,3 +8,9 @@
 npm-debug.log*
 .firebase/
 firebase-debug.log
+
+# Generated / editor files
+*.tsbuildinfo
+/.idea/
+/.vscode/
+/coverage/

@@ -38,6 +38,8 @@ export default function SettingsPage() {
   const refresh = async () => { await Promise.all([membersQ.mutate(), invitesQ.mutate()]); };
 
   if (!team || !member) return null;
+  // Owners manage everyone except themselves and the club's founder (enforced in the database too).
+  const canEditMember = (id: string) => isOwner && id !== userId && id !== team.createdBy;
   const say = (text: string) => { setNote(text); setTimeout(() => setNote(""), 3000); };
   const run = async (fn: () => Promise<void>, ok?: string) => { try { await fn(); if (ok) say(ok); } catch (e) { say(friendlyError(e)); } };
 
@@ -121,14 +123,14 @@ export default function SettingsPage() {
           {members.map((m) => (
             <li key={m.userId} className="flex items-center gap-3 px-4 py-3 text-sm">
               <span className="flex-1 truncate">{m.displayName}</span>
-              {isOwner && m.userId !== userId ? (
+              {canEditMember(m.userId) ? (
                 <select aria-label={t("s.changeRole", { name: m.displayName })} value={m.role}
                   onChange={(e) => run(async () => { await setMemberRole(team.id, m.userId, e.target.value as Role); await refresh(); }, t("s.saved"))}
                   className="bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-pitch-200">
                   {(["owner", "coach", "staff"] as const).map((r) => <option key={r} value={r} className="bg-pitch-900">{t(`role.${r}`)}</option>)}
                 </select>
               ) : <Badge variant={m.role}>{t(`role.${m.role}`)}</Badge>}
-              {isOwner && m.userId !== userId && (
+              {canEditMember(m.userId) && (
                 <button aria-label={t("s.removeAria", { name: m.displayName })} className="p-1.5 text-pitch-500 hover:text-red-400"
                   onClick={() => confirm(t("s.confirmRemove", { name: m.displayName })) && run(async () => { await removeMember(team.id, m.userId); await refresh(); })}><Trash2 className="w-4 h-4" /></button>
               )}

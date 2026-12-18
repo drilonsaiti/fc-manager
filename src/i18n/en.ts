@@ -5,7 +5,7 @@ export const en = {
   "nav.stats": "Stats", "nav.settings": "Settings", "nav.opponents": "Opponents", "nav.main": "Main navigation", "nav.language": "Language",
 
   // common
-  "c.save": "Save", "c.saving": "Saving…", "c.cancel": "Cancel", "c.delete": "Delete", "c.edit": "Edit",
+  "c.save": "Save", "c.saving": "Saving…", "c.cancel": "Cancel", "c.close": "Close", "c.delete": "Delete", "c.edit": "Edit",
   "c.back": "Back", "c.loading": "Loading…", "c.wait": "Please wait…", "c.restore": "Restore",
   "c.copied": "Copied", "c.copyFail": "Couldn't copy. Select and copy manually.", "c.viewing": "viewing", "c.current": "current",
   "c.optional": "(optional)", "c.live": "LIVE", "c.cancelled": "Cancelled",
@@ -21,14 +21,14 @@ export const en = {
   "err.tooMany": "Too many attempts. Please wait a while and try again.",
   "err.badLogin": "Wrong email or password.",
   "err.emailTaken": "An account with this email already exists.",
-  "err.shortPassword": "Password must be at least 6 characters.",
+  "err.shortPassword": "Password must be at least 8 characters.",
   "err.emailNotConfirmed": "Email not confirmed. Turn off “Confirm email” in Supabase → Authentication → Providers → Email, then try again.",
 
   // login
   "login.tagline": "Squad, lineup and availability in minutes.",
   "login.signin": "Sign in", "login.newClub": "New club", "login.join": "Join with code",
   "login.name": "Your name", "login.club": "Club name", "login.code": "Invite code",
-  "login.email": "Email", "login.password": "Password (6+ characters)",
+  "login.email": "Email", "login.password": "Password", "login.passwordNew": "Password (8+ characters)", "login.errCaptcha": "Please complete the security check, then try again.",
   "login.btnCreate": "Create club", "login.btnJoin": "Join club",
   "login.playersNote": "Players don't need an account — you share a link with them.",
   "login.noClub": "You're signed in, but this account has no club yet.",
@@ -45,7 +45,7 @@ export const en = {
   "pub.yes": "I can play", "pub.maybe": "Maybe", "pub.no": "Can't make it",
   "pub.savedYesMatch": "You're in", "pub.savedYesTraining": "You're coming",
   "pub.savedMaybe": "Marked as maybe", "pub.savedNo": "Marked as not available",
-  "pub.canChange": "You can change it any time.",
+  "pub.canChange": "You can change it any time.", "pub.current": "Your answer: {answer}. Tap another option to change it.",
   "pub.errClosed": "The coach has closed answers for this one.",
   "pub.errRate": "Too many taps. Wait a minute and try again.",
   "pub.errSave": "Couldn't save. Check your connection and tap again.",
@@ -145,7 +145,7 @@ export const en = {
   "md.kickoff": "Kick off", "md.noLineup": "No lineup saved yet — you can still record the score and goals.",
   "md.lineupReady": "Lineup is ready.", "md.cancelled": "This match is cancelled.", "md.fullTime": "Full time",
   "md.ourGoal": "⚽ Our goal", "md.theirGoal": "⚽ {opponent} goal", "md.yellow": "🟨 Yellow", "md.red": "🟥 Red",
-  "md.sub": "🔁 Substitution", "md.ownGoal": "Own goal", "md.us": "Us", "md.timeline": "Timeline", "md.nothing": "Nothing recorded yet.",
+  "md.sub": "🔁 Substitution", "md.ownGoal": "Own goal", "md.us": "Us", "md.timeline": "Timeline", "md.confirmDeleteEvent": "Remove “{event}” from the timeline?", "md.nothing": "Nothing recorded yet.",
   "md.undo": "Undo this event", "md.reopen": "Reopen to correct",
   "md.confirmReopen": "Reopen this match to correct it? Player stats are rebuilt when you finish again.",
   "md.finishHelp": "Check the final score. Player stats are saved from the events you recorded.",

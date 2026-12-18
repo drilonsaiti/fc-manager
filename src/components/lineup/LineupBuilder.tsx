@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AlertTriangle, ArrowDownToLine, Copy, Download, RotateCcw, Save, Share2, Sparkles, UserMinus, Undo2, ChevronDown } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLineup, useSeasonStats } from "@/hooks/data";
@@ -18,6 +18,7 @@ import { trDyn, useT } from "@/i18n";
 import { Pitch } from "./Pitch";
 import { useDrag, type DragItem, type DropTarget } from "./useDrag";
 import { cn } from "@/lib/utils/cn";
+import { Modal } from "@/components/ui/Modal";
 import type { AvailabilityState, Match, Player } from "@/types";
 
 type Selection = { kind: "slot"; id: string } | { kind: "player"; id: string } | null;
@@ -31,12 +32,14 @@ const shortName = (name: string) => {
 const noop = () => () => {};
 const canShareFiles = () => typeof navigator !== "undefined" && typeof navigator.canShare === "function";
 
-export function LineupBuilder({ match, teamName, players, availability, readOnly }: {
+export function LineupBuilder({ match, teamName, players, availability, readOnly, onDirtyChange }: {
   match: Match;
   teamName: string;
   players: Player[];
   availability: Map<string, AvailabilityState>;
   readOnly: boolean;
+  /** Told whenever the lineup gains or loses unsaved edits. */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const matchId = match.id;
   const { t } = useT();
@@ -59,6 +62,8 @@ export function LineupBuilder({ match, teamName, players, availability, readOnly
   const saved = useMemo(() => (lineup ? fromEntries(lineup.formation, lineup.entries, match.format) : emptyLineup(undefined, match.format)), [lineup, match.format]);
   const state = draft ?? saved;
   const dirty = draft !== null;
+  // No cleanup on purpose: while the tab is hidden the parent still needs to know about unsaved edits.
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
 
   const byId = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
   const activeIds = useMemo(() => new Set(players.filter((p) => p.active).map((p) => p.id)), [players]);
@@ -362,20 +367,18 @@ export function LineupBuilder({ match, teamName, players, availability, readOnly
         )}
       </div>
       </div>
-      {sources && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70" onClick={() => setSources(null)}>
-          <div className="bg-pitch-900 border border-pitch-700 rounded-t-2xl sm:rounded-2xl w-full max-w-sm p-4 space-y-2" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-semibold">{t("l.copyFrom")}</h3>
-            {sources.length === 0 && <p className="text-sm text-pitch-400">{t("l.noSaved")}</p>}
-            {sources.map((s) => (
-              <button key={s.matchId} className="w-full surface-2 p-3 text-left text-sm" onClick={() => duplicate(s)}>
-                {t("m.vs")} {s.opponent} <span className="text-pitch-500">· {formatNumericDate(s.kickoff)} · {s.formation}</span>
-              </button>
-            ))}
-            <button className="btn-ghost w-full" onClick={() => setSources(null)}>{t("c.cancel")}</button>
-          </div>
+      {/* Shared Modal: Escape closes it, focus moves in and back, and Tab stays inside. */}
+      <Modal open={sources !== null} onClose={() => setSources(null)} title={t("l.copyFrom")} size="sm">
+        <div className="space-y-2">
+          {sources?.length === 0 && <p className="text-sm text-pitch-400">{t("l.noSaved")}</p>}
+          {sources?.map((s) => (
+            <button key={s.matchId} className="w-full surface-2 p-3 text-left text-sm" onClick={() => duplicate(s)}>
+              {t("m.vs")} {s.opponent} <span className="text-pitch-500">· {formatNumericDate(s.kickoff)} · {s.formation}</span>
+            </button>
+          ))}
+          <button className="btn-ghost w-full" onClick={() => setSources(null)}>{t("c.cancel")}</button>
         </div>
-      )}
+      </Modal>
 
       {/* The player being dragged */}
       {drag && (

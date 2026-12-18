@@ -34,7 +34,8 @@ export function friendlyError(e: unknown, fallback?: string): string {
   if (/too many attempts|team limit/i.test(msg)) return tr("err.tooMany");
   if (/Invalid login credentials/i.test(msg)) return tr("err.badLogin");
   if (/already registered|User already/i.test(msg)) return tr("err.emailTaken");
-  if (/Password should be at least/i.test(msg)) return tr("err.shortPassword");
+  if (/Password should be at least|weak password/i.test(msg)) return tr("err.shortPassword");
+  if (/captcha/i.test(msg)) return tr("login.errCaptcha");
   if (/Email not confirmed/i.test(msg)) return tr("err.emailNotConfirmed");
   return fallback ?? tr("err.generic");
 }

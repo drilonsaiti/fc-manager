@@ -46,9 +46,11 @@ export function useLineup(matchId: string | undefined) {
   return { lineup: r.data ?? null, loading: r.data === undefined && !r.error, mutate: r.mutate };
 }
 
-export function useEvents(matchId: string | undefined) {
+/** While a match is live, poll so a second coach's phone shows the same timeline and score. */
+export function useEvents(matchId: string | undefined, live = false) {
   const { userId } = useAuth();
-  const r = useSWR(userId && matchId ? ["events", userId, matchId] : null, () => listEvents(matchId!), opts);
+  const r = useSWR(userId && matchId ? ["events", userId, matchId] : null, () => listEvents(matchId!),
+    live ? { ...opts, refreshInterval: 15_000, refreshWhenHidden: false, revalidateOnFocus: true } : opts);
   return { events: r.data ?? [], loading: !r.data && !r.error, mutate: r.mutate };
 }
 

@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { Activity, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -44,6 +44,16 @@ export default function MatchPage() {
   const [error, setError] = useState("");
 
   const availability = useMemo(() => new Map<string, AvailabilityState>(rows.map((r) => [r.player.id, r.status])), [rows]);
+  // The lineup keeps its unsaved edits while another tab is open (it stays mounted, hidden),
+  // and the browser asks before the page is closed or reloaded with edits not saved.
+  const [lineupOpened, setLineupOpened] = useState(false);
+  const [lineupDirty, setLineupDirty] = useState(false);
+  useEffect(() => {
+    if (!lineupDirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [lineupDirty]);
 
   if (loading) return <PageLoader />;
   if (!match || !team) return <p className="text-pitch-400">{t("m.notFound")} <Link className="underline" href="/matches">{t("m.backToMatches")}</Link></p>;
@@ -79,7 +89,7 @@ export default function MatchPage() {
 
       <div role="tablist" className="grid grid-cols-4 gap-1 p-1 surface-2">
         {TABS.map((tb) => (
-          <button key={tb.id} role="tab" aria-selected={current === tb.id} onClick={() => setTab(tb.id)}
+          <button key={tb.id} role="tab" aria-selected={current === tb.id} onClick={() => { setTab(tb.id); if (tb.id === "lineup") setLineupOpened(true); }}
             className={cn("py-2 rounded-lg text-xs font-medium transition-colors", current === tb.id ? "bg-white text-black" : "text-pitch-400 hover:text-white")}>
             {t(tb.label)}
           </button>
@@ -90,7 +100,12 @@ export default function MatchPage() {
         <AvailabilityPanel kind="match" eventId={match.id} title={`${t("m.vs")} ${match.opponent}`} startsAt={match.kickoff} place={match.venue}
           shareToken={match.shareToken} responsesOpen={match.responsesOpen} locked={match.status !== "scheduled"} players={players} onOpenChange={() => mutate()} />
       )}
-      {current === "lineup" && <LineupBuilder key={match.id} match={match} teamName={team.name} players={players} availability={availability} readOnly={match.status === "final" || match.status === "cancelled"} />}
+      {(current === "lineup" || lineupOpened) && (
+        <Activity mode={current === "lineup" ? "visible" : "hidden"}>
+          <LineupBuilder key={match.id} match={match} teamName={team.name} players={players} availability={availability}
+            readOnly={match.status === "final" || match.status === "cancelled"} onDirtyChange={setLineupDirty} />
+        </Activity>
+      )}
       {current === "matchday" && <MatchdayPanel match={match} players={players} onMatchChange={() => mutate()} />}
       {current === "report" && <ReportView match={match} players={players} teamName={team.name} onChange={() => mutate()} />}
 

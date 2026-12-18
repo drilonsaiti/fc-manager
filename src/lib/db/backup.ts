@@ -9,10 +9,12 @@ const TABLES = [
 /** Everything the team owns, as plain JSON. The free Supabase plan has no automatic backups. */
 export async function exportTeam(teamId: string): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = { exportedAt: new Date().toISOString(), teamId };
-  const team = unwrap(await supabase().from("teams").select("id, name, created_at").eq("id", teamId)) as unknown[];
-  out.team = team[0] ?? null;
-  for (const t of TABLES) {
-    out[t] = unwrap(await supabase().from(t).select("*").eq("team_id", teamId));
-  }
+  // Eleven independent reads: fetch them in parallel rather than one round trip at a time.
+  const [team, ...tables] = await Promise.all([
+    supabase().from("teams").select("id, name, created_at").eq("id", teamId),
+    ...TABLES.map((t) => supabase().from(t).select("*").eq("team_id", teamId)),
+  ]);
+  out.team = (unwrap(team) as unknown[])[0] ?? null;
+  TABLES.forEach((t, i) => { out[t] = unwrap(tables[i]); });
   return out;
 }

@@ -72,10 +72,15 @@ describe("visitorKey", () => {
 
 describe("clientIp", () => {
   const h = (m: Record<string, string>) => ({ get: (k: string) => m[k] ?? null });
-  it("prefers the first forwarded address", () => {
-    expect(clientIp(h({ "x-forwarded-for": "1.1.1.1, 2.2.2.2" }))).toBe("1.1.1.1");
-    expect(clientIp(h({ "x-real-ip": "3.3.3.3" }))).toBe("3.3.3.3");
+  it("prefers addresses set by the platform proxy", () => {
+    expect(clientIp(h({ "x-vercel-forwarded-for": "9.9.9.9", "x-real-ip": "3.3.3.3", "x-forwarded-for": "1.1.1.1" }))).toBe("9.9.9.9");
+    expect(clientIp(h({ "x-real-ip": "3.3.3.3", "x-forwarded-for": "1.1.1.1, 2.2.2.2" }))).toBe("3.3.3.3");
     expect(clientIp(h({}))).toBeNull();
+  });
+  it("ignores client-supplied entries at the front of x-forwarded-for", () => {
+    // The client can send any X-Forwarded-For; the nearest proxy appends the real address last.
+    expect(clientIp(h({ "x-forwarded-for": "6.6.6.6, 2.2.2.2" }))).toBe("2.2.2.2");
+    expect(clientIp(h({ "x-forwarded-for": "2.2.2.2" }))).toBe("2.2.2.2");
   });
 });
 

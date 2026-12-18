@@ -34,12 +34,13 @@ export function describeEvent(e: MatchEvent, name: (id: string | null) => string
 export function MatchdayPanel({ match, players, onMatchChange }: { match: Match; players: Player[]; onMatchChange: () => void }) {
   const { t } = useT();
   const { team, canManage } = useAuth();
-  const { events, mutate } = useEvents(match.id);
+  const { events, mutate } = useEvents(match.id, match.status === "live");
   const { lineup } = useLineup(match.id);
   const [now, setNow] = useState(() => new Date());
   const [draft, setDraft] = useState<Draft>(null);
   const [finishing, setFinishing] = useState(false);
   const [error, setError] = useState("");
+  const [quickBusy, setQuickBusy] = useState(false);
 
   const live = match.status === "live";
   useEffect(() => {
@@ -89,7 +90,12 @@ export function MatchdayPanel({ match, players, onMatchChange }: { match: Match;
       <div className="surface p-5 text-center">
         <p className="text-xs uppercase tracking-widest text-pitch-500">{final ? t("md.fullTime") : `${minute}'`}</p>
         <p className="font-display text-6xl tracking-wide tabular-nums mt-1">
-          {final ? `${match.ourScore} – ${match.theirScore}` : `${score.us} – ${score.them}`}
+          {(() => {
+            // Same order as the names below: home side first.
+            const us = final ? match.ourScore : score.us;
+            const them = final ? match.theirScore : score.them;
+            return match.isHome ? `${us} – ${them}` : `${them} – ${us}`;
+          })()}
         </p>
         <p className="text-sm text-pitch-400 mt-1">{match.isHome ? t("md.us") : match.opponent} – {match.isHome ? match.opponent : t("md.us")}</p>
       </div>
@@ -98,7 +104,11 @@ export function MatchdayPanel({ match, players, onMatchChange }: { match: Match;
         <>
           <div className="grid grid-cols-2 gap-2">
             <Big tone="bg-green-500 text-black" onClick={() => setDraft({ type: "goal", side: "us" })}>{t("md.ourGoal")}</Big>
-            <Big tone="bg-red-500/90 text-white" onClick={() => run(() => add("goal", "them", minute, null, null))}>{t("md.theirGoal", { opponent: match.opponent })}</Big>
+            <Big tone="bg-red-500/90 text-white" disabled={quickBusy} onClick={() => {
+              if (quickBusy) return;
+              setQuickBusy(true);
+              void run(() => add("goal", "them", minute, null, null)).finally(() => setQuickBusy(false));
+            }}>{t("md.theirGoal", { opponent: match.opponent })}</Big>
             <Big onClick={() => setDraft({ type: "yellow", side: "us" })}>{t("md.yellow")}</Big>
             <Big onClick={() => setDraft({ type: "red", side: "us" })}>{t("md.red")}</Big>
             <Big onClick={() => setDraft({ type: "sub", side: "us" })}>{t("md.sub")}</Big>
@@ -122,7 +132,10 @@ export function MatchdayPanel({ match, players, onMatchChange }: { match: Match;
                 <span className="flex-1 min-w-0 truncate">{describeEvent(e, name, match.opponent, t)}</span>
                 {canManage && !final && (
                   <button aria-label={t("md.undo")} className="p-1.5 text-pitch-500 hover:text-red-400"
-                    onClick={() => run(async () => { await deleteEvent(e.id); await mutate(); })}><Trash2 className="w-4 h-4" /></button>
+                    onClick={() => run(async () => {
+                      if (!confirm(t("md.confirmDeleteEvent", { event: describeEvent(e, name, match.opponent, t) }))) return;
+                      await deleteEvent(e.id); await mutate();
+                    })}><Trash2 className="w-4 h-4" aria-hidden /></button>
                 )}
               </li>
             ))}
@@ -153,9 +166,9 @@ export function MatchdayPanel({ match, players, onMatchChange }: { match: Match;
   );
 }
 
-function Big({ children, onClick, tone = "surface-2" }: { children: React.ReactNode; onClick: () => void; tone?: string }) {
+function Big({ children, onClick, tone = "surface-2", disabled }: { children: React.ReactNode; onClick: () => void; tone?: string; disabled?: boolean }) {
   return (
-    <button onClick={onClick} className={cn("rounded-xl py-5 text-base font-semibold active:scale-[0.97] transition-transform", tone)}>{children}</button>
+    <button onClick={onClick} disabled={disabled} className={cn("rounded-xl py-5 text-base font-semibold active:scale-[0.97] transition-transform disabled:opacity-60", tone)}>{children}</button>
   );
 }
 

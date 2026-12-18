@@ -22,6 +22,7 @@ type TeamRow = {
   id: string; name: string; strict_links: boolean; default_format?: string; is_public?: boolean;
   slug?: string | null; logo_url?: string | null; city?: string; formats?: string[]; level?: string; bio?: string;
   contact_preference?: Team["contactPreference"]; public_schedule?: boolean; public_roster_count?: boolean; public_contact?: boolean;
+  created_by?: string | null;
 };
 const toTeam = (r: TeamRow | undefined, fallbackId: string): Team => {
   const formats = (r?.formats ?? ["11v11"]).filter(isGameFormat);
@@ -32,9 +33,10 @@ const toTeam = (r: TeamRow | undefined, fallbackId: string): Team => {
     city: r?.city ?? "", formats: formats.length ? formats : ["11v11"], level: r?.level ?? "any", bio: r?.bio ?? "",
     contactPreference: r?.contact_preference ?? "in_app", publicSchedule: r?.public_schedule ?? false,
     publicRosterCount: r?.public_roster_count ?? false, publicContact: r?.public_contact ?? false,
+    createdBy: r?.created_by ?? null,
   };
 };
-const TEAM_COLUMNS = "id, name, strict_links, default_format, is_public, slug, logo_url, city, formats, level, bio, contact_preference, public_schedule, public_roster_count, public_contact";
+const TEAM_COLUMNS = "id, name, strict_links, default_format, is_public, slug, logo_url, city, formats, level, bio, contact_preference, public_schedule, public_roster_count, public_contact, created_by";
 
 /**
  * Every team the user belongs to (U19, U17 ...) plus their seasons, in one round trip

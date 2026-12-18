@@ -3,7 +3,11 @@ import { serviceClient } from "@/lib/supabase/server";
 import { PUBLIC_DISCOVERY_ENABLED } from "@/lib/config/features";
 
 export const dynamic = "force-dynamic";
-const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" } });
+// Only successful answers are shared from the CDN cache; an error (e.g. a database hiccup) must not
+// be served to everyone for the next 30 seconds.
+const json = (body: unknown, status = 200) => NextResponse.json(body, {
+  status, headers: { "Cache-Control": status === 200 ? "public, s-maxage=30, stale-while-revalidate=120" : "no-store" },
+});
 const text = (v: string | null, max = 80) => v?.trim().slice(0, max) || null;
 const date = (v: string | null) => v && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : null;
 const dateEnd = (v: string | null) => {
