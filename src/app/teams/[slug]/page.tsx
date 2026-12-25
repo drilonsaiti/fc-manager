@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { serviceClient } from "@/lib/supabase/server";
+import { logFailure } from "@/lib/public/log";
 import { TeamProfile } from "@/components/public/TeamProfile";
 import type { PublicMatchRow, PublicTeamRow } from "@/components/public/TeamDiscovery";
 import { PUBLIC_DISCOVERY_ENABLED } from "@/lib/config/features";
@@ -11,13 +12,16 @@ type Props = { params: Promise<{ slug: string }> };
 
 // Used by both the page and its metadata: cache() makes that one database round trip per request, not two.
 const load = cache(async (slug: string) => {
-  if (!PUBLIC_DISCOVERY_ENABLED) return null;
+  // Slugs are lower-case letters, digits and hyphens; anything else cannot exist.
+  if (!PUBLIC_DISCOVERY_ENABLED || !/^[a-z0-9-]{1,100}$/i.test(slug)) return null;
   const db = serviceClient();
   const [profileResult, scheduleResult] = await Promise.all([
     db.rpc("public_team_profile", { p_slug: slug }),
     db.rpc("public_team_schedule", { p_slug: slug }),
   ]);
-  if (profileResult.error || !profileResult.data) return null;
+  // A database outage is an error page, not "team not found": search engines drop pages that say 404.
+  if (profileResult.error) { logFailure("team page", profileResult.error); throw new Error("Team page unavailable"); }
+  if (!profileResult.data) return null;
   return { profile: profileResult.data as PublicTeamRow, schedule: (scheduleResult.data ?? []) as PublicMatchRow[] };
 });
 

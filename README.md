@@ -6,7 +6,7 @@ Built for "I have 5 minutes before kick-off". Next.js 16 · Supabase (Postgres) 
 ## Set up (about 10 minutes, all free)
 
 1. **Create a Supabase project** (free plan).
-2. **Run the schema:** Supabase → SQL Editor → run every file in `supabase/migrations/` in order (`0001_init.sql` … `0008_audit_round_two.sql`). *(Upgrading? Run only the files after the last one you ran.)*
+2. **Run the schema:** Supabase → SQL Editor → run every file in `supabase/migrations/` in order (`0001_init.sql` … `0009_performance_and_privacy.sql`). *(Upgrading? Run only the files after the last one you ran, and run them **before** you deploy the new code.)*
 3. **Auth settings:** Authentication → Providers → Email → turn **off "Confirm email"** (coaches sign up with email + password; players never sign up) and set **minimum password length to 8** (the sign-up form asks for 8+; older 6-character passwords can still sign in). Recommended: under Authentication → Attack Protection turn on **CAPTCHA** with provider **Cloudflare Turnstile** (free) and paste its secret key, then set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (step 4) to the matching site key. Turn on both or neither: with only the Supabase side on, nobody can sign in.
    **Password reset:** under Authentication → URL Configuration set **Site URL** to your app's address and add `https://<your-app>/login` to **Redirect URLs** (plus `http://localhost:3000/login` for local work). "Forgot password?" emails a link that opens `/login?mode=reset`. The built-in Supabase mailer only sends a few emails per hour; add your own SMTP under Authentication → Emails for real use.
 4. **Env vars:** copy `.env.local.example` to `.env.local` and fill it in
@@ -43,8 +43,15 @@ Every table carries `team_id`; Row Level Security restricts reads to club member
 
 Player links (`/a/<token>`) and the signed-in app are sent with `X-Robots-Tag: noindex`, so a link that leaks is never listed by a search engine. Owners can download everything the club has stored (Settings → Your data), and the founder can delete the club and all of its data (Settings → Delete club).
 
+Personal player links and invite links carry their code after a `#` (`/a/<token>#p=<code>`, `/login?mode=join#invite=<code>`), which browsers never send to a server, so the codes do not end up in access logs. Links in the older `?p=` / `?code=` form still work. If a link reaches the wrong person: *Replace this link* (Availability), *New personal link* (Squad → Edit), or *New personal links for everyone* (Settings → Your data). For a player who has left, archive them and use *Erase personal data* (Squad → Edit): name, number, phone and link go, the statistics stay.
+
+Every page is sent with a Content Security Policy (`next.config.ts`). If you add a service that loads scripts or receives data in the browser (analytics, maps, error tracking), add its address there or the browser will block it.
+
+## Speed
+Policies compare `team_id` with a list of the user's clubs that is worked out once per query (`app.my_teams()`), not once per row; use the same form for new tables. Put the server functions in the region of your Supabase project (Vercel → Settings → Functions → Region): every database round trip crosses that distance.
+
 ## Scripts
-`npm run dev` · `npm run lint` · `npm test` (200+ tests incl. SQL/RLS) · `npm run build`
+`npm run dev` · `npm run lint` · `npm test` (240+ tests incl. SQL/RLS) · `npm run build`
 
 GitHub Actions (`.github/workflows/ci.yml`) runs lint, type-check, tests and a production build on every push and pull request.
 

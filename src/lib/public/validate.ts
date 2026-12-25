@@ -64,9 +64,26 @@ export function originAllowed(origin: string | null, host: string | null): boole
   try { return new URL(origin).host === host; } catch { return false; }
 }
 
+/**
+ * The part of an address that stands for one connection. An IPv6 connection owns a whole /64
+ * (2^64 addresses) and can change address on every request, so counting single addresses would
+ * let it dodge every limit. IPv4 is used as it is, also when written as ::ffff:1.2.3.4.
+ */
+export function networkOf(ip: string): string {
+  const addr = ip.trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
+  const mapped = addr.match(/^(?:0*:)*:?ffff:(\d+\.\d+\.\d+\.\d+)$/);
+  if (mapped) return mapped[1];
+  if (!addr.includes(":")) return addr;
+  const [head, tail] = addr.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
 /** Stable per-visitor key for rate limiting. The IP is hashed with a secret salt and never stored. */
 export function visitorKey(ip: string | null, salt: string): string {
-  return createHash("sha256").update(`${salt}|${ip ?? "unknown"}`).digest("hex").slice(0, 32);
+  return createHash("sha256").update(`${salt}|${ip ? networkOf(ip) : "unknown"}`).digest("hex").slice(0, 32);
 }
 
 /**

@@ -29,6 +29,7 @@ export function friendlyError(e: unknown, fallback?: string): string {
   if (code === "42501" || /row-level security|permission denied|not allowed/i.test(msg)) return tr("err.permission");
   if (code === "23505") return tr("err.exists");
   if (code === "23503") return tr("err.inUse");
+  if (/row limit reached/i.test(msg)) return tr("err.rowLimit");
   if (code === "23514") return tr("err.invalid");
   if (/invalid or expired code/i.test(msg)) return tr("err.badCode");
   if (/too many attempts|team limit|rate limit|security purposes/i.test(msg)) return tr("err.tooMany");

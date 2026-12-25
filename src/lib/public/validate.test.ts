@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MIN_ELAPSED_MS, clientIp, pageNumber, isToken, originAllowed, validateSubmission, visitorKey } from "./validate";
+import { MIN_ELAPSED_MS, clientIp, networkOf, pageNumber, isToken, originAllowed, validateSubmission, visitorKey } from "./validate";
 
 const token = "a".repeat(32);
 const player = "11111111-1111-4111-8111-111111111111";
@@ -109,5 +109,28 @@ describe("pageNumber", () => {
     for (const raw of [null, "", "abc", "1.5", "1e9", "-3", " 4", "12345678901"]) {
       expect(pageNumber(raw, 30, 1, 100)).toBe(30);
     }
+  });
+});
+
+describe("networkOf", () => {
+  it("counts a whole IPv6 /64 as one visitor", () => {
+    const a = networkOf("2a02:810d:4bc0:1234:aaaa:bbbb:cccc:dddd");
+    expect(a).toBe("2a02:810d:4bc0:1234::/64");
+    expect(networkOf("2a02:810d:4bc0:1234::1")).toBe(a);
+    expect(networkOf("2A02:810D:4BC0:1234:0:0:0:9")).toBe(a);
+    expect(networkOf("2a02:810d:4bc0:1235::1")).not.toBe(a);
+    expect(networkOf("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(networkOf("fe80::1%eth0")).toBe("fe80:0:0:0::/64");
+    expect(networkOf("::1")).toBe("0:0:0:0::/64");
+  });
+  it("keeps IPv4 addresses apart, however they are written", () => {
+    expect(networkOf("203.0.113.7")).toBe("203.0.113.7");
+    expect(networkOf("::ffff:203.0.113.7")).toBe("203.0.113.7");
+    expect(networkOf("203.0.113.8")).not.toBe(networkOf("203.0.113.7"));
+  });
+  it("feeds the rate-limit key", () => {
+    expect(visitorKey("2001:db8:1:2::a", "s")).toBe(visitorKey("2001:db8:1:2::b", "s"));
+    expect(visitorKey("203.0.113.7", "s")).not.toBe(visitorKey("203.0.113.8", "s"));
+    expect(visitorKey("203.0.113.7", "s")).not.toContain("203");
   });
 });

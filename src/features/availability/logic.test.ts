@@ -91,7 +91,7 @@ import { buildPersonalLinksText, buildPersonalUrl, whatsappUrl } from "./logic";
 
 describe("personal links", () => {
   it("adds the player's code to the event link", () => {
-    expect(buildPersonalUrl("https://x.app/", "tok", "abc")).toBe("https://x.app/a/tok?p=abc");
+    expect(buildPersonalUrl("https://x.app/", "tok", "abc")).toBe("https://x.app/a/tok#p=abc");
   });
   it("lists one line per player", () => {
     const text = buildPersonalLinksText({ title: "vs Rivals", date: new Date("2026-10-10T16:00:00"), entries: [{ name: "Ardit", url: "u1" }, { name: "Besnik", url: "u2" }] });

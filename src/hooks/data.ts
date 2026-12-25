@@ -66,15 +66,19 @@ export function useEvents(matchId: string | undefined, live = false) {
   return { events: r.data ?? [], loading: !r.data && !r.error, mutate: r.mutate };
 }
 
-/** Squad × responses for one match or training. Polls so answers appear while the coach watches. */
+/**
+ * Squad × responses for one match or training. While answers can still come in (`live`) it polls,
+ * so they appear as the coach watches; a finished match or past training is read once.
+ */
 export function useAvailability(
   kind: EventKind,
   eventId: string | undefined,
   players: { id: string; name: string; number: number | null; active: boolean }[],
+  live = true,
 ) {
   const { userId } = useAuth();
   const r = useSWR(userId && eventId ? ["responses", userId, kind, eventId] : null, () => listResponses(kind, eventId!), {
-    ...opts, revalidateOnFocus: true, refreshInterval: 30_000, refreshWhenHidden: false,
+    ...opts, revalidateOnFocus: live, refreshInterval: live ? 30_000 : 0, refreshWhenHidden: false,
   });
   const responses = r.data;
   const rows = useMemo(

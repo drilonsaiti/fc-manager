@@ -8,6 +8,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { createInvite, deleteInvite, deleteTeam, listInvites, listMembers, removeMember, renameTeam, setMemberRole, setStrictLinks, startSeason, updatePublicProfile, type Invite } from "@/lib/db/teams";
 import { friendlyError } from "@/lib/db/util";
 import { exportTeam } from "@/lib/db/backup";
+import { resetPlayerCodes } from "@/lib/db/players";
+import { useInvalidate } from "@/hooks/data";
 import { cn } from "@/lib/utils/cn";
 import { noticeProps, useNotice } from "@/hooks/useNotice";
 import { copyText } from "@/lib/utils/clipboard";
@@ -33,6 +35,7 @@ export default function SettingsPage() {
   const [name, setName] = useState(team?.name ?? "");
   const [seasonName, setSeasonName] = useState("");
   const { notice, ok, fail } = useNotice();
+  const invalidate = useInvalidate();
   const [inviteRole, setInviteRole] = useState<Role>("coach");
   const [deleteName, setDeleteName] = useState("");
   const [working, setWorking] = useState(false);
@@ -198,7 +201,7 @@ export default function SettingsPage() {
                 <button aria-label={t("s.copyInviteLink")} className="p-1.5 text-pitch-400 hover:text-white" onClick={async () => {
                   const url = new URL("/login", window.location.origin);
                   url.searchParams.set("mode", "join");
-                  url.searchParams.set("code", i.code);
+                  url.hash = `invite=${i.code}`; // after "#": never sent to a server, so never in a log
                   if (await copyText(url.toString())) ok(t("s.inviteLinkCopied")); else fail(t("c.copyFail"));
                 }}><Copy className="w-4 h-4" /></button>
                 <button aria-label={t("s.deleteInvite")} className="p-1.5 text-pitch-500 hover:text-red-400" onClick={() => run(async () => { await deleteInvite(i.code); await refresh(); })}><Trash2 className="w-4 h-4" /></button>
@@ -216,6 +219,11 @@ export default function SettingsPage() {
             <p className="text-xs text-pitch-400">{t("s.backupHelp")}</p>
             <button className="btn-primary flex items-center gap-2 disabled:opacity-60" disabled={working} onClick={downloadBackup}>
               <Download className="w-4 h-4" />{working ? t("c.wait") : t("s.backup")}
+            </button>
+            <p className="text-xs text-pitch-400 pt-3 border-t border-white/5">{t("s.newLinksHelp")}</p>
+            <button className="btn-ghost flex items-center gap-2 border border-white/10" disabled={working}
+              onClick={() => confirm(t("s.confirmNewLinks")) && run(async () => { await resetPlayerCodes(team.id); await invalidate("players"); }, t("s.newLinksDone"))}>
+              <KeyRound className="w-4 h-4" />{t("s.newLinks")}
             </button>
           </div>
         </section>

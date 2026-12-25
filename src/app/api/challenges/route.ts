@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { clientIp, originAllowed, visitorKey } from "@/lib/public/validate";
+import { logFailure } from "@/lib/public/log";
 import { requestActor, serviceClient } from "@/lib/supabase/server";
 import { PUBLIC_DISCOVERY_ENABLED } from "@/lib/config/features";
 
@@ -18,12 +19,13 @@ export async function GET(req: NextRequest) {
   const team = req.nextUrl.searchParams.get("team");
   if (!actor) return json({ error: "unauthorized" }, 401);
   if (!team || !UUID.test(team)) return json({ error: "bad_request" }, 400);
-  const service = serviceClient();
-  // Nothing else closes challenges whose date has passed, so do it before listing them.
-  // Best effort: an error here must not hide the inbox.
-  await service.rpc("expire_challenges");
-  const { data, error } = await service.rpc("team_challenge_inbox", { p_actor: actor, p_team: team });
-  if (error) return json({ error: "not_allowed" }, 403);
+  // Closes challenges whose date has passed, then lists the inbox, in one round trip.
+  const { data, error } = await serviceClient().rpc("open_challenge_inbox", { p_actor: actor, p_team: team });
+  if (error) {
+    if (error.code === "42501") return json({ error: "not_allowed" }, 403);
+    logFailure("open_challenge_inbox", error);
+    return json({ error: "server" }, 500);
+  }
   return json(data ?? { challenges: [], requests: [], notifications: [] });
 }
 
@@ -108,7 +110,10 @@ export async function POST(req: NextRequest) {
     if (/too many|limit reached/i.test(msg)) return json({ error: "rate_limited" }, 429);
     if (/not allowed|cannot request|cannot be|cannot block/i.test(msg)) return json({ error: "not_allowed" }, 403);
     if (/unavailable|not found|not confirmable/i.test(msg)) return json({ error: "not_found" }, 404);
-    return json({ error: "invalid" }, 400);
+    // A rule in the database said no (22xxx/23xxx): the input was wrong. Anything else is our fault.
+    if (/^2[23]/.test(result.error.code ?? "")) return json({ error: "invalid" }, 400);
+    logFailure(`challenge ${String(b.action)}`, result.error);
+    return json({ error: "server" }, 500);
   }
   return json({ data: result.data });
 }

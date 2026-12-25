@@ -32,7 +32,7 @@ export async function createDb() {
     alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
     alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
   `);
-  for (const f of ["0001_init.sql", "0002_personal_links_multi_team.sql", "0003_owner_invites.sql", "0004_formats_public_discovery.sql", "0005_discovery_search.sql", "0006_hardening_indexes.sql", "0007_answers_founder_invites.sql", "0008_audit_round_two.sql"]) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
+  for (const f of ["0001_init.sql", "0002_personal_links_multi_team.sql", "0003_owner_invites.sql", "0004_formats_public_discovery.sql", "0005_discovery_search.sql", "0006_hardening_indexes.sql", "0007_answers_founder_invites.sql", "0008_audit_round_two.sql", "0009_performance_and_privacy.sql"]) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
   return db;
 }
 

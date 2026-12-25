@@ -7,7 +7,7 @@ import type { MetadataRoute } from "next";
  * allowed to fetch the page.
  */
 export default function robots(): MetadataRoute.Robots {
-  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "https://fc-manager-psi.vercel.app";
+  const base = process.env.NEXT_PUBLIC_SITE_URL || "https://fc-manager-psi.vercel.app";
   return {
     rules: [{ userAgent: "*", allow: "/", disallow: ["/api/", "/dashboard", "/matches", "/players", "/trainings", "/challenges", "/stats", "/settings"] }],
     sitemap: `${base}/sitemap.xml`,

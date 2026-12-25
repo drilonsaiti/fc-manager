@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Pencil, Plus, Users } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePlayers } from "@/hooks/data";
-import { addPlayer, updatePlayer, type PlayerInput } from "@/lib/db/players";
+import { addPlayer, erasePlayer, resetPlayerCodes, updatePlayer, type PlayerInput } from "@/lib/db/players";
+import { noticeProps, useNotice } from "@/hooks/useNotice";
 import { friendlyError } from "@/lib/db/util";
 import { PlayerForm } from "@/components/forms/PlayerForm";
 import { Modal } from "@/components/ui/Modal";
@@ -19,6 +20,7 @@ export default function PlayersPage() {
   const [editing, setEditing] = useState<Player | "new" | null>(null);
   const [showInactive, setShowInactive] = useState(false);
   const [error, setError] = useState("");
+  const { notice, ok, fail } = useNotice();
 
   if (loading) return <ListSkeleton />;
   const active = players.filter((p) => p.active).sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name));
@@ -36,6 +38,17 @@ export default function PlayersPage() {
     try { await updatePlayer(p.id, { active: activeNow }); await mutate(); } catch (e) { setError(friendlyError(e)); }
   }
 
+  async function newLink(p: Player) {
+    if (!team || !confirm(t("p.confirmNewLink", { name: p.name }))) return;
+    try { await resetPlayerCodes(team.id, p.id); await mutate(); ok(t("p.newLinkDone")); } catch (e) { fail(friendlyError(e)); }
+    setEditing(null);
+  }
+
+  async function erase(p: Player) {
+    if (!team || !confirm(t("p.confirmErase", { name: p.name }))) return;
+    try { await erasePlayer(team.id, p.id, t("p.erasedName")); await mutate(); ok(t("p.eraseDone")); } catch (e) { fail(friendlyError(e)); }
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
@@ -44,6 +57,7 @@ export default function PlayersPage() {
       </div>
       <p className="text-xs text-pitch-500">{t("p.note")}</p>
       {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
+      {notice && <p role={noticeProps(notice).role} className={`text-sm ${noticeProps(notice).className}`}>{notice.text}</p>}
 
       {active.length === 0 && (
         <EmptyState icon={Users} title={t("p.empty")} description={t("p.emptyHelp")}
@@ -81,6 +95,9 @@ export default function PlayersPage() {
                 <li key={p.id} className="flex items-center gap-3 px-4 py-3 text-pitch-400">
                   <span className="flex-1 text-sm truncate">{p.name}</span>
                   {canManage && <button className="btn-ghost" onClick={() => setActive(p, true)}>{t("c.restore")}</button>}
+                  {canManage && (p.phone !== null || p.name !== t("p.erasedName")) && (
+                    <button className="btn-ghost !text-red-400" onClick={() => erase(p)}>{t("p.erase")}</button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -93,9 +110,12 @@ export default function PlayersPage() {
           <>
             <PlayerForm initial={editing === "new" ? undefined : editing} onCancel={() => setEditing(null)} onSubmit={save} />
             {editing !== "new" && (
-              <button className="mt-4 text-xs text-red-400 underline" onClick={async () => { await setActive(editing, false); setEditing(null); }}>
-                {t("p.archive")}
-              </button>
+              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+                <button className="text-xs text-pitch-300 underline" onClick={() => newLink(editing)}>{t("p.newLink")}</button>
+                <button className="text-xs text-red-400 underline" onClick={async () => { await setActive(editing, false); setEditing(null); }}>
+                  {t("p.archive")}
+                </button>
+              </div>
             )}
           </>
         )}

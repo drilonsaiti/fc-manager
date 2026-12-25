@@ -2,14 +2,15 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { LANGS, setLang, trIn, useT, type Lang } from "@/i18n";
-import { useAuth } from "@/contexts/AuthContext";
+import { LANGS, setLang, useT, type Lang } from "@/i18n";
+import { useSignedInHint } from "@/hooks/useSignedInHint";
 import { PUBLIC_DISCOVERY_ENABLED } from "@/lib/config/features";
 import { LangSwitch } from "@/components/ui/LangSwitch";
 import { Lines } from "./Lines";
 import { FormationBoard } from "./FormationBoard";
 import { MatchClock } from "./MatchClock";
 import { PhoneDemo } from "./PhoneDemo";
+import { PHRASES } from "./phrases";
 import { prefersReducedMotion, useReveal, useScrollFx } from "./hooks";
 import "./landing.css";
 
@@ -42,11 +43,10 @@ function PitchLines() {
 
 export function Landing() {
   const { t, lang } = useT();
-  const { userId, member, loading } = useAuth();
+  const signedIn = useSignedInHint();
   const root = useRef<HTMLDivElement>(null);
   const [minute, setMinute] = useState(0);
   const [phase, setPhase] = useState<"loading" | "out" | "done">("loading");
-  const signedIn = !loading && !!userId && !!member;
   const app = signedIn ? "/dashboard" : "/login";
 
   // The `js` class is what hides [data-r] items; without JS the page stays fully readable.
@@ -220,7 +220,7 @@ export function Landing() {
                 <button key={l.id} type="button" className="row" data-r style={{ "--d": `${i * 100}ms` } as React.CSSProperties}
                   aria-pressed={lang === l.id} lang={l.id} onClick={() => setLang(l.id as Lang)}>
                   <span className="code">{l.id.toUpperCase()}</span>
-                  <span className="phrase">{trIn(l.id, "lp.hero.l1")} {trIn(l.id, "lp.hero.l2a")} {trIn(l.id, "lp.hero.l2b")}</span>
+                  <span className="phrase">{PHRASES[l.id]}</span>
                 </button>
               ))}
             </div>

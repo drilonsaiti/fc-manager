@@ -37,3 +37,17 @@ export async function updatePlayer(id: string, patch: Partial<PlayerInput> & { a
   if (patch.active !== undefined) row.active = patch.active;
   check(await supabase().from("players").update(row).eq("id", id));
 }
+
+/** New private code for one player, or for the whole squad: links sent before stop identifying them. */
+export async function resetPlayerCodes(teamId: string, playerId: string | null = null): Promise<number> {
+  return unwrap(await supabase().rpc("reset_player_codes", { p_team: teamId, p_player: playerId })) as number;
+}
+
+/**
+ * Removes what identifies a former player (name, number, phone, positions, private link) and keeps
+ * the bare numbers, so old match reports and season totals still add up. There is no undo.
+ */
+export async function erasePlayer(teamId: string, id: string, placeholder: string): Promise<void> {
+  await updatePlayer(id, { name: placeholder, number: null, positions: [], phone: null, active: false });
+  await resetPlayerCodes(teamId, id);
+}

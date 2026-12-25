@@ -1,3 +1,37 @@
+# Third audit: performance, security, sensitive data (December 2026)
+
+## Do these before deploying
+1. **Supabase SQL editor:** run `supabase/migrations/0009_performance_and_privacy.sql` **first**, then deploy. The new code calls functions this file adds; the code that is live now keeps working with it.
+2. *(Recommended)* **Host:** put the server functions in the same region as the Supabase project.
+3. *(Recommended)* **Supabase → JWT signing keys:** use an asymmetric key. The API then checks sign-ins itself instead of asking the Auth server each time. Works without it.
+
+## Bottlenecks (measured on 500 clubs, about 2.9 million rows)
+- The access rules ran a function for every row. Any signed-in account could keep the database busy for seconds with one unfiltered request (training answers 3,772 ms, match answers 1,910 ms); now under 1 ms. Backup pages 85 / 54 / 31 ms, now 2.6 / 1.8 / 1.3 ms. App start 8.3 ms, now 0.3 ms.
+- Team, match and challenge search built the full answer for every hit before picking the page: matches 5.6 to 1.3 ms, challenges 9.7 to 1.4 ms. Search and its rate limit are one database round trip instead of two.
+- Less JavaScript (compressed): landing 285 to 198 KB, player link 218 to 195 KB, sign-in 280 to 257 KB, teams 290 to 267 KB, dashboard 297 to 274 KB. Only the chosen language is loaded; the landing page and player links no longer load the Supabase client.
+- Availability is polled only while answers can still come in. The sitemap and the keep-alive check are cached.
+
+## Security
+- A club could cancel a match the **other** club had already played (a 3:0 final became "cancelled"). Refused now once either match is live or finished.
+- A coach could set player codes and share links to guessable values such as `a`. They are now created by the database only.
+- Limits on rows per club and on list sizes: one request could store 20,000 players or a 5 MB "positions" field.
+- `%` and `_` in the search boxes matched every club; they are ordinary characters now.
+- Visitors with IPv6 could dodge the rate limit by changing address; they are counted per network.
+- Content Security Policy on every page.
+- No SQL injection found. `audit3.test.ts` keeps it that way: hostile strings through every text parameter, no dynamic SQL built from input, fixed `search_path`.
+
+## Sensitive data
+- Player links of finished matches and trainings still listed the whole squad, for ever. They close one day after kick-off and return no names.
+- Personal and invite codes moved behind the `#`, out of server and proxy logs. Old links still work.
+- New: *Replace this link*, *New personal link*, *New personal links for everyone*, *Erase personal data* (archived players).
+- Server errors are logged without tokens, ids or email addresses.
+
+## Bugs
+- Cancelling a challenge after an earlier request was withdrawn left both matches in the calendar and notified the wrong club.
+- A database outage showed team pages as "not found" (which search engines act on) instead of an error.
+- Sign-in did nothing, without a message, if a password manager sent the form within 1.2 seconds.
+- The landing page headline was English in Deutsch, Italiano and Türkçe.
+
 # Second audit (December 2026)
 
 ## Do these before deploying

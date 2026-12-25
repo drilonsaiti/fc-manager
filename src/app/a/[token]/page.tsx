@@ -7,6 +7,7 @@ import { useT, type MessageKey } from "@/i18n";
 import { LangSwitch } from "@/components/ui/LangSwitch";
 import { PageLoader } from "@/components/ui/LoadingSpinner";
 import { cn } from "@/lib/utils/cn";
+import { readSecretParam, stripSecretParam } from "@/lib/utils/secretParam";
 import type { AvailabilityStatus, PublicEvent } from "@/types";
 
 type Load = { state: "loading" } | { state: "missing" } | { state: "error" } | { state: "ready"; event: PublicEvent };
@@ -31,13 +32,6 @@ function readMemory(teamId: string): Remembered | null {
 function writeMemory(teamId: string, v: Remembered): boolean {
   try { localStorage.setItem(memKey(teamId), JSON.stringify(v)); return true; } catch { return false; }
 }
-function stripCodeFromUrl() {
-  try {
-    const url = new URL(window.location.href);
-    url.searchParams.delete("p");
-    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-  } catch { /* ignore */ }
-}
 function forgetMemory(teamId: string) { try { localStorage.removeItem(memKey(teamId)); } catch { /* ignore */ } }
 
 const savedKey = (kind: PublicEvent["kind"], s: AvailabilityStatus): MessageKey =>
@@ -48,7 +42,7 @@ export default function PublicAvailabilityPage() {
   const { t, locale } = useT();
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [me, setMe] = useState<string | null>(null);
-  /** Personal code from the link (?p=) or remembered on this phone. It travels with every answer. */
+  /** Personal code from the link (#p=) or remembered on this phone. It travels with every answer. */
   const [code, setCode] = useState<string | null>(null);
   const [answer, setAnswer] = useState<AvailabilityStatus | null>(null);
   /** True once an answer was sent from this page (vs. one loaded from an earlier visit). */
@@ -62,14 +56,15 @@ export default function PublicAvailabilityPage() {
     shownAt.current = Date.now();
     let cancelled = false;
     const load = async (c: string | null) => {
-      const res = await fetch(`/api/public/${token}${c ? `?p=${c}` : ""}`, { cache: "no-store" });
+      // The code travels in a header, not in the address, so it stays out of the server's access logs.
+      const res = await fetch(`/api/public/${token}${c ? "?personal=1" : ""}`, { cache: "no-store", headers: c ? { "x-player-code": c } : undefined });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error("load");
       return (await res.json()) as PublicEvent;
     };
     (async () => {
       try {
-        const fromLink = new URLSearchParams(window.location.search).get("p");
+        const fromLink = readSecretParam("p");
         const first = await load(fromLink);
         if (cancelled) return;
         if (!first) return setLoad({ state: "missing" });
@@ -94,14 +89,18 @@ export default function PublicAvailabilityPage() {
           if (known.code && event.myStatus) setAnswer(event.myStatus);
           // The personal code is a secret: once this phone remembers it, take it out of the address
           // bar so it does not end up in screenshots, a re-shared link or the browser history.
-          if (writeMemory(event.teamId, known) && fromLink && known.code === fromLink) stripCodeFromUrl();
+          if (writeMemory(event.teamId, known) && fromLink && known.code === fromLink) stripSecretParam("p");
         }
         setLoad({ state: "ready", event });
       } catch {
         if (!cancelled) setLoad({ state: "error" });
       }
     })();
-    return () => { cancelled = true; };
+    // Opening a personal link while this event is already open changes only the part after "#",
+    // which does not load the page again by itself.
+    const onHash = () => { if (readSecretParam("p")) window.location.reload(); };
+    window.addEventListener("hashchange", onHash);
+    return () => { cancelled = true; window.removeEventListener("hashchange", onHash); };
   }, [token]);
 
   function choose(id: string | null) {

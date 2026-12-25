@@ -6,7 +6,7 @@ import { buildReport } from "@/features/report/report";
 import { formatKickoff } from "@/features/availability/logic";
 import { buildPost, type PostKind } from "@/features/social/post";
 import { postLabels, reportLabels } from "@/i18n/labels";
-import { LANGS, localeOf, trIn, useT, type Lang } from "@/i18n";
+import { LANGS, loadLang, localeOf, trIn, useT, type Lang } from "@/i18n";
 import { copyText } from "@/lib/utils/clipboard";
 import { cn } from "@/lib/utils/cn";
 import { Modal } from "@/components/ui/Modal";
@@ -68,7 +68,7 @@ export function PostModal({ match, players, teamName, onClose }: {
 
         <div className="flex items-center gap-2" role="group" aria-label={t("post.language")}>
           {LANGS.map((l) => (
-            <button key={l.id} aria-pressed={lang === l.id} onClick={() => setLang(l.id)}
+            <button key={l.id} aria-pressed={lang === l.id} onClick={() => { loadLang(l.id).then(() => setLang(l.id), () => say(t("err.network"))); }}
               className={cn("px-3 py-1.5 rounded-full text-xs border", lang === l.id ? "bg-white text-black border-white font-medium" : "border-white/15 text-pitch-300")}>
               {l.label}
             </button>

@@ -6,6 +6,7 @@ import { createTeam, joinTeam } from "@/lib/db/teams";
 import { friendlyError } from "@/lib/db/util";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils/cn";
+import { readSecretParam, stripSecretParam } from "@/lib/utils/secretParam";
 import { useT, type MessageKey } from "@/i18n";
 import { LangSwitch } from "@/components/ui/LangSwitch";
 import { CAPTCHA_ENABLED, Turnstile } from "@/components/ui/Turnstile";
@@ -42,13 +43,13 @@ function Login() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [club, setClub] = useState("");
-  const [code, setCode] = useState(() => params.get("code") ?? "");
+  const [code, setCode] = useState(() => readSecretParam("invite", "code") ?? "");
   const [trap, setTrap] = useState(""); // honeypot: people never see or fill this
   const shownAt = useRef(0);
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
 
-  useEffect(() => { shownAt.current = Date.now(); }, []);
+  useEffect(() => { shownAt.current = Date.now(); stripSecretParam("invite", "code"); }, []);
 
   useEffect(() => {
     // The reset link signs the coach in; they must still get to choose the new password first.
@@ -60,8 +61,9 @@ function Login() {
     if (busy) return;
     setError("");
 
-    // Bots: pretend to work, do nothing. (Supabase Auth has its own rate limits on top.)
-    if (trap.trim() !== "" || Date.now() - shownAt.current < 1200) {
+    // Bots: pretend to work, do nothing. (Supabase Auth has its own rate limits on top.) The timer does not
+    // apply to signing in: a password manager can fill and send the form in well under a second.
+    if (trap.trim() !== "" || (mode !== "signin" && Date.now() - shownAt.current < 1200)) {
       setBusy(true);
       setTimeout(() => setBusy(false), 1500);
       return;

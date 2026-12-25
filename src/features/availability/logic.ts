@@ -106,9 +106,13 @@ export function buildShareUrl(origin: string, token: string): string {
   return `${origin.replace(/\/$/, "")}/a/${token}`;
 }
 
-/** The event link that already knows who is tapping. Works on any phone or network. */
+/**
+ * The event link that already knows who is tapping. Works on any phone or network. The code comes
+ * after "#": that part of an address stays in the browser, so it never reaches an access log, a
+ * link-preview robot or another site. (Links sent earlier use ?p= and keep working.)
+ */
 export function buildPersonalUrl(origin: string, token: string, code: string): string {
-  return `${buildShareUrl(origin, token)}?p=${code}`;
+  return `${buildShareUrl(origin, token)}#p=${code}`;
 }
 
 /** One line per player: "Name: link". The coach sends each person their own line. */

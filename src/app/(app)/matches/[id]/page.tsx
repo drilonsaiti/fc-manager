@@ -45,7 +45,7 @@ export default function MatchPage() {
   const otherTeam = match && team && match.teamId !== team.id && teams.some((m) => m.team.id === match.teamId) ? match.teamId : null;
   useEffect(() => { if (otherTeam) switchTeam(otherTeam); }, [otherTeam, switchTeam]);
   const { players } = usePlayers(team?.id);
-  const { rows } = useAvailability("match", id, players);
+  const { rows } = useAvailability("match", id, players, match?.status === "scheduled");
   const [tab, setTab] = useState<Tab | null>(null);
   const [editing, setEditing] = useState(false);
   const [posting, setPosting] = useState(false);

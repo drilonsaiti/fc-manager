@@ -71,7 +71,7 @@ export default function DashboardPage() {
 
 function NextMatch({ match, players, onChange }: { match: Match; players: Player[]; onChange: () => void }) {
   const { t } = useT();
-  const { summary } = useAvailability("match", match.id, players);
+  const { summary } = useAvailability("match", match.id, players, match.status === "scheduled");
   return (
     <section className="space-y-3">
       <Link href={`/matches/${match.id}`} className="surface p-4 block">

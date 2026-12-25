@@ -28,3 +28,22 @@ describe("translations", () => {
     expect(fill("Hi {name}", {})).toBe("Hi {name}");
   });
 });
+
+describe("languages are loaded on demand", () => {
+  it("falls back to English until a language is there, then uses it", async () => {
+    const { loadLang, trIn } = await import("./index");
+    expect(trIn("sq", "c.cancel")).toBe(en["c.cancel"]);
+    await loadLang("sq");
+    expect(trIn("sq", "c.cancel")).toBe(sq["c.cancel"]);
+  });
+  it("switches the screen language, and the last choice wins", async () => {
+    const { getLang, setLang, tr: translate, trDyn } = await import("./index");
+    const slow = setLang("mk"), last = setLang("tr");
+    await Promise.all([slow, last]);
+    expect(getLang()).toBe("tr");
+    expect(translate("c.cancel")).toBe(tr["c.cancel"]);
+    await setLang("en");
+    expect(trDyn("c.cancel", "x")).toBe(en["c.cancel"]);
+    expect(trDyn("no.such.key", "x")).toBe("x");
+  });
+});

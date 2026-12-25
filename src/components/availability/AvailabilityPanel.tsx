@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { Bell, Check, ChevronDown, Copy, HelpCircle, Link2, Lock, MessageCircle, Unlock, UserCheck, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAvailability } from "@/hooks/data";
-import { setResponse, setAttended } from "@/lib/db/responses";
+import { resetShareLink, setResponse, setAttended } from "@/lib/db/responses";
 import { setResponsesOpen as setMatchOpen } from "@/lib/db/matches";
 import { setTrainingResponsesOpen } from "@/lib/db/trainings";
 import { friendlyError } from "@/lib/db/util";
@@ -42,7 +42,7 @@ interface Props {
 export function AvailabilityPanel(p: Props) {
   const { t, locale } = useT();
   const { team, canManage } = useAuth();
-  const { rows, summary, responses, mutate } = useAvailability(p.kind, p.eventId, p.players);
+  const { rows, summary, responses, mutate } = useAvailability(p.kind, p.eventId, p.players, !p.locked && p.responsesOpen && !p.showAttendance);
   const { notice, ok, fail } = useNotice(2500);
   const url = typeof window === "undefined" ? "" : buildShareUrl(window.location.origin, p.shareToken);
   const attended = useMemo(() => new Set(responses.filter((r) => r.attended).map((r) => r.playerId)), [responses]);
@@ -90,6 +90,11 @@ export function AvailabilityPanel(p: Props) {
       else await setTrainingResponsesOpen(p.eventId, !p.responsesOpen);
       p.onOpenChange();
     } catch (e) { fail(friendlyError(e)); }
+  }
+
+  async function replaceLink() {
+    if (!confirm(t("av.confirmNewLink"))) return;
+    try { await resetShareLink(p.kind, p.eventId); p.onOpenChange(); ok(t("av.newLinkDone")); } catch (e) { fail(friendlyError(e)); }
   }
 
   const missing = summary.none.map((r) => r.player);
@@ -212,6 +217,9 @@ export function AvailabilityPanel(p: Props) {
         <button className="text-xs text-pitch-500 flex items-center gap-1.5 break-all text-left" onClick={() => copy(url, t("c.copied"))}>
           <Copy className="w-3 h-3 shrink-0" />{url}
         </button>
+      )}
+      {canManage && !p.locked && (
+        <button className="text-xs text-pitch-500 underline" onClick={replaceLink}>{t("av.newLink")}</button>
       )}
     </section>
   );

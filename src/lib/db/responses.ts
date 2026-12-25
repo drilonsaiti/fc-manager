@@ -31,3 +31,8 @@ export async function setAttended(trainingId: string, teamId: string, playerId: 
     { onConflict: "training_id,player_id" },
   ));
 }
+
+/** Gives the event a new shared link; the old one stops working. For when it reached the wrong people. */
+export async function resetShareLink(kind: EventKind, eventId: string): Promise<void> {
+  check(await supabase().rpc("reset_share_link", { p_kind: kind, p_event: eventId }));
+}

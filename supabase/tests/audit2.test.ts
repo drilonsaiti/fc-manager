@@ -28,9 +28,9 @@ describe("privileges, with the grants a real Supabase project hands out by defau
       order by 1`);
     expect(rows.filter((r) => r.anon).map((r) => r.f)).toEqual([]);
     expect([...new Set(rows.filter((r) => r.auth).map((r) => r.f))]).toEqual([
-      "app.can_manage", "app.is_founder", "app.is_member", "app.is_owner",
-      "public.create_team", "public.delete_team", "public.finish_match", "public.join_team",
-      "public.reopen_match", "public.save_lineup", "public.start_new_season",
+      "app.can_manage", "app.is_founder", "app.is_member", "app.is_owner", "app.my_owned_teams", "app.my_teams",
+      "public.create_team", "public.delete_team", "public.finish_match", "public.join_team", "public.reopen_match",
+      "public.reset_player_codes", "public.reset_share_link", "public.save_lineup", "public.start_new_season",
     ]);
   });
 
