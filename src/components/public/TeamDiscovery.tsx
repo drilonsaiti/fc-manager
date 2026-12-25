@@ -22,6 +22,41 @@ export interface PublicChallengeRow {
   startsAt: string; endsAt: string | null; location: string; level: string; notes: string; expiresAt: string;
 }
 
+/** The value, once it has stopped changing for a moment. */
+function useDebounced<T>(value: T, ms = 300): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(value), ms);
+    return () => window.clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
+}
+
+/** One page of one public list. Reloads when its page or filters change, and only while it is shown. */
+function useDiscoveryList<T>(
+  kind: "directory" | "matches" | "challenges", enabled: boolean, page: number, pageSize: number, initial: T[], params: Record<string, string>,
+) {
+  const [state, setState] = useState({ rows: initial, hasMore: initial.length === pageSize, pending: true });
+  const search = new URLSearchParams({ action: kind, limit: String(pageSize), offset: String(page * pageSize), ...params }).toString();
+  useEffect(() => {
+    if (!enabled) return;
+    const abort = new AbortController();
+    void (async () => {
+      setState((s) => ({ ...s, pending: true }));
+      try {
+        const response = await fetch(`/api/discovery?${search}`, { signal: abort.signal });
+        if (!response.ok) throw new Error("Discovery request failed");
+        const rows = ((await response.json()) as { data?: T[] }).data ?? [];
+        setState({ rows, hasMore: rows.length === pageSize, pending: false });
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === "AbortError")) setState({ rows: [], hasMore: false, pending: false });
+      }
+    })();
+    return () => abort.abort();
+  }, [enabled, search, pageSize]);
+  return state;
+}
+
 export function TeamDiscovery({ teams, matches, challenges }: {
   teams: PublicTeamRow[]; matches: PublicMatchRow[]; challenges: PublicChallengeRow[];
 }) {
@@ -30,7 +65,6 @@ export function TeamDiscovery({ teams, matches, challenges }: {
   const pageSize = 6;
   const [activeTab, setActiveTab] = useState<"all" | "challenges" | "matches" | "teams">("all");
   const [searchInput, setSearchInput] = useState("");
-  const [query, setQuery] = useState("");
   const [teamArea, setTeamArea] = useState("");
   const [teamFormat, setTeamFormat] = useState("");
   const [teamLevel, setTeamLevel] = useState("");
@@ -46,48 +80,18 @@ export function TeamDiscovery({ teams, matches, challenges }: {
   const [teamPage, setTeamPage] = useState(0);
   const [matchPage, setMatchPage] = useState(0);
   const [challengePage, setChallengePage] = useState(0);
-  const [visibleTeams, setVisibleTeams] = useState(teams);
-  const [visibleMatches, setVisibleMatches] = useState(matches);
-  const [visibleChallenges, setVisibleChallenges] = useState(challenges);
-  const [teamHasMore, setTeamHasMore] = useState(teams.length === pageSize);
-  const [matchHasMore, setMatchHasMore] = useState(matches.length === pageSize);
-  const [challengeHasMore, setChallengeHasMore] = useState(challenges.length === pageSize);
-  const [pending, setPending] = useState({ teams: true, matches: true, challenges: true });
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setQuery(searchInput.trim()), 250);
-    return () => window.clearTimeout(timer);
-  }, [searchInput]);
-
-  useEffect(() => {
-    const abort = new AbortController();
-    const load = async (kind: "directory" | "matches" | "challenges", page: number, params: Record<string, string>, update: (data: never[]) => void, hasMore: (value: boolean) => void, key: "teams" | "matches" | "challenges") => {
-      const search = new URLSearchParams({ action: kind, limit: String(pageSize), offset: String(page * pageSize), ...params });
-      setPending((state) => ({ ...state, [key]: true }));
-      try {
-        const response = await fetch(`/api/discovery?${search}`, { signal: abort.signal });
-        if (!response.ok) throw new Error("Discovery request failed");
-        const payload = await response.json() as { data?: never[] };
-        const data = payload.data ?? [];
-        update(data);
-        hasMore(data.length === pageSize);
-      } catch (error) {
-        if (!(error instanceof DOMException && error.name === "AbortError")) update([]);
-      } finally {
-        if (!abort.signal.aborted) setPending((state) => ({ ...state, [key]: false }));
-      }
-    };
-    if (activeTab === "all" || activeTab === "teams") {
-      void load("directory", teamPage, { q: query, area: teamArea, format: teamFormat, level: teamLevel }, setVisibleTeams as (data: never[]) => void, setTeamHasMore, "teams");
-    }
-    if (activeTab === "all" || activeTab === "matches") {
-      void load("matches", matchPage, { q: query, area: matchArea, format: matchFormat, from: matchFrom, to: matchTo }, setVisibleMatches as (data: never[]) => void, setMatchHasMore, "matches");
-    }
-    if (activeTab === "all" || activeTab === "challenges") {
-      void load("challenges", challengePage, { q: query, area: challengeArea, format: challengeFormat, level: challengeLevel, from: challengeFrom, to: challengeTo }, setVisibleChallenges as (data: never[]) => void, setChallengeHasMore, "challenges");
-    }
-    return () => abort.abort();
-  }, [activeTab, teamPage, matchPage, challengePage, query, teamArea, teamFormat, teamLevel, matchArea, matchFormat, matchFrom, matchTo, challengeArea, challengeFormat, challengeLevel, challengeFrom, challengeTo]);
+  // Free-text filters wait until typing pauses; each list reloads only when its own filters change.
+  // (Every keystroke in any box used to reload all three lists.)
+  const query = useDebounced(searchInput.trim());
+  const teamList = useDiscoveryList<PublicTeamRow>("directory", activeTab === "all" || activeTab === "teams", teamPage, pageSize, teams,
+    { q: query, area: useDebounced(teamArea), format: teamFormat, level: teamLevel });
+  const matchList = useDiscoveryList<PublicMatchRow>("matches", activeTab === "all" || activeTab === "matches", matchPage, pageSize, matches,
+    { q: query, area: useDebounced(matchArea), format: matchFormat, from: matchFrom, to: matchTo });
+  const challengeList = useDiscoveryList<PublicChallengeRow>("challenges", activeTab === "all" || activeTab === "challenges", challengePage, pageSize, challenges,
+    { q: query, area: useDebounced(challengeArea), format: challengeFormat, level: challengeLevel, from: challengeFrom, to: challengeTo });
+  const visibleTeams = teamList.rows, visibleMatches = matchList.rows, visibleChallenges = challengeList.rows;
+  const teamHasMore = teamList.hasMore, matchHasMore = matchList.hasMore, challengeHasMore = challengeList.hasMore;
+  const pending = { teams: teamList.pending, matches: matchList.pending, challenges: challengeList.pending };
 
   const filterControl = (label: string, value: string, set: (value: string) => void) => <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6c7569]">{label}<input className="mt-1.5 w-full rounded-xl border border-[#0d1510]/15 bg-white/70 px-3.5 py-3 text-sm text-[#0d1510] placeholder:text-[#6c7569]/70 focus:border-[#0d1510]/50 focus:outline-none" value={value} onChange={(e) => { set(e.target.value); setTeamPage(0); setMatchPage(0); setChallengePage(0); }} /></label>;
   const formatControl = (label: string, value: string, set: (value: string) => void) => <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6c7569]">{label}<select className="mt-1.5 w-full rounded-xl border border-[#0d1510]/15 bg-white/70 px-3.5 py-3 text-sm text-[#0d1510] focus:border-[#0d1510]/50 focus:outline-none" value={value} onChange={(e) => { set(e.target.value); setTeamPage(0); setMatchPage(0); setChallengePage(0); }}><option value="">{t("pub.allFormats")}</option>{FORMAT_KEYS.map((x) => <option key={x} value={x}>{t(`fmt.${x}` as "fmt.11v11")}</option>)}</select></label>;
@@ -164,7 +168,8 @@ function SectionHeading({ eyebrow, title, count }: { eyebrow: string; title: str
 }
 
 function EmptyResult({ text, loading }: { text: string; loading: boolean }) {
-  return <div className="rounded-2xl border border-dashed border-[#0d1510]/20 bg-white/40 px-5 py-10 text-center text-sm text-[#6c7569]">{loading ? "Loading…" : text}</div>;
+  const { t } = useT();
+  return <div className="rounded-2xl border border-dashed border-[#0d1510]/20 bg-white/40 px-5 py-10 text-center text-sm text-[#6c7569]">{loading ? t("c.loading") : text}</div>;
 }
 
 function ChallengeCard({ challenge }: { challenge: PublicChallengeRow }) {

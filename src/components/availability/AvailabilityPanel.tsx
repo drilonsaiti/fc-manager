@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Bell, Check, ChevronDown, Copy, HelpCircle, Link2, Lock, MessageCircle, Unlock, UserCheck, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAvailability } from "@/hooks/data";
@@ -12,6 +12,7 @@ import { messageLabels } from "@/i18n/labels";
 import { useT, type MessageKey } from "@/i18n";
 import { copyText } from "@/lib/utils/clipboard";
 import { cn } from "@/lib/utils/cn";
+import { noticeProps, useNotice } from "@/hooks/useNotice";
 import type { AvailabilityState, AvailabilityStatus, EventKind, Player, Response } from "@/types";
 
 const META: Record<AvailabilityState, { label: MessageKey; dot: string }> = {
@@ -42,7 +43,7 @@ export function AvailabilityPanel(p: Props) {
   const { t, locale } = useT();
   const { team, canManage } = useAuth();
   const { rows, summary, responses, mutate } = useAvailability(p.kind, p.eventId, p.players);
-  const [note, setNote] = useState("");
+  const { notice, ok, fail } = useNotice(2500);
   const url = typeof window === "undefined" ? "" : buildShareUrl(window.location.origin, p.shareToken);
   const attended = useMemo(() => new Set(responses.filter((r) => r.attended).map((r) => r.playerId)), [responses]);
   const sortedRows = useMemo(
@@ -51,10 +52,8 @@ export function AvailabilityPanel(p: Props) {
   );
   const activePlayers = useMemo(() => p.players.filter((x) => x.active), [p.players]);
 
-  function flash(text: string) { setNote(text); setTimeout(() => setNote(""), 2500); }
-
   async function copy(text: string, done: string) {
-    flash((await copyText(text)) ? done : t("c.copyFail"));
+    if (await copyText(text)) ok(done); else fail(t("c.copyFail"));
   }
 
   /** Updates the list immediately, then saves; rolls back if saving fails. */
@@ -65,7 +64,7 @@ export function AvailabilityPanel(p: Props) {
         rollbackOnError: true,
         revalidate: false,
       });
-    } catch (e) { flash(friendlyError(e)); }
+    } catch (e) { fail(friendlyError(e)); }
   }
 
   const upsert = (list: Response[], playerId: string, patch: Partial<Response>): Response[] => {
@@ -90,7 +89,7 @@ export function AvailabilityPanel(p: Props) {
       if (p.kind === "match") await setMatchOpen(p.eventId, !p.responsesOpen);
       else await setTrainingResponsesOpen(p.eventId, !p.responsesOpen);
       p.onOpenChange();
-    } catch (e) { flash(friendlyError(e)); }
+    } catch (e) { fail(friendlyError(e)); }
   }
 
   const missing = summary.none.map((r) => r.player);
@@ -125,7 +124,7 @@ export function AvailabilityPanel(p: Props) {
           </button>
         </div>
       )}
-      <p className="text-xs min-h-4 text-green-400" role="status">{note}</p>
+      <p role={noticeProps(notice).role} className={cn("text-xs min-h-4", noticeProps(notice).className)}>{notice?.text}</p>
 
       {/* Per player */}
       <ul className="surface divide-y divide-white/5">

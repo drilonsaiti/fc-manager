@@ -2,10 +2,14 @@
 import { useState, type FormEvent } from "react";
 import useSWR from "swr";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Copy, LogOut, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, Copy, Download, KeyRound, LogOut, Trash2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { createInvite, deleteInvite, listInvites, listMembers, removeMember, renameTeam, setMemberRole, setStrictLinks, startSeason, updatePublicProfile, type Invite } from "@/lib/db/teams";
+import { createInvite, deleteInvite, deleteTeam, listInvites, listMembers, removeMember, renameTeam, setMemberRole, setStrictLinks, startSeason, updatePublicProfile, type Invite } from "@/lib/db/teams";
 import { friendlyError } from "@/lib/db/util";
+import { exportTeam } from "@/lib/db/backup";
+import { cn } from "@/lib/utils/cn";
+import { noticeProps, useNotice } from "@/hooks/useNotice";
 import { copyText } from "@/lib/utils/clipboard";
 import { Badge } from "@/components/ui/Badge";
 import { Field } from "@/components/ui/Field";
@@ -28,8 +32,10 @@ export default function SettingsPage() {
   const router = useRouter();
   const [name, setName] = useState(team?.name ?? "");
   const [seasonName, setSeasonName] = useState("");
-  const [note, setNote] = useState("");
+  const { notice, ok, fail } = useNotice();
   const [inviteRole, setInviteRole] = useState<Role>("coach");
+  const [deleteName, setDeleteName] = useState("");
+  const [working, setWorking] = useState(false);
 
   const membersQ = useSWR(userId && team ? ["members", userId, team.id] : null, () => listMembers(team!.id));
   const invitesQ = useSWR(userId && team && isOwner ? ["invites", userId, team.id] : null, () => listInvites(team!.id));
@@ -40,8 +46,35 @@ export default function SettingsPage() {
   if (!team || !member) return null;
   // Owners manage everyone except themselves and the club's founder (enforced in the database too).
   const canEditMember = (id: string) => isOwner && id !== userId && id !== team.createdBy;
-  const say = (text: string) => { setNote(text); setTimeout(() => setNote(""), 3000); };
-  const run = async (fn: () => Promise<void>, ok?: string) => { try { await fn(); if (ok) say(ok); } catch (e) { say(friendlyError(e)); } };
+  const isFounder = isOwner && team.createdBy === userId;
+  const run = async (fn: () => Promise<void>, done?: string) => { try { await fn(); if (done) ok(done); } catch (e) { fail(friendlyError(e)); } };
+
+  /** Everything the club has stored, saved as a file on this device. */
+  async function downloadBackup() {
+    if (!team || working) return;
+    setWorking(true);
+    await run(async () => {
+      const data = await exportTeam(team.id);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      const a = document.createElement("a");
+      const slug = team.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "club";
+      a.href = url; a.download = `${slug}-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }, t("s.backupDone"));
+    setWorking(false);
+  }
+
+  async function removeClub(e: FormEvent) {
+    e.preventDefault();
+    if (!team || working) return;
+    if (deleteName.trim() !== team.name.trim()) return fail(t("s.deleteMismatch"));
+    setWorking(true);
+    try {
+      await deleteTeam(team.id);
+      await reload();               // falls back to another team, or to the "create a club" screen
+      router.replace("/dashboard");
+    } catch (err) { fail(friendlyError(err)); setWorking(false); }
+  }
 
   async function rename(e: FormEvent) {
     e.preventDefault();
@@ -59,7 +92,7 @@ export default function SettingsPage() {
   return (
     <div className="space-y-8">
       <h1 className="font-display text-3xl tracking-wide">{t("s.title")}</h1>
-      <p role="status" className="text-sm text-green-400 min-h-5">{note}</p>
+      <p role={noticeProps(notice).role} className={cn("text-sm min-h-5 sticky top-14 md:top-2 z-20", notice && "bg-pitch-950/95 border border-white/10 rounded-lg px-3 py-2", noticeProps(notice).className)}>{notice?.text}</p>
 
       <section className="space-y-2">
         <h2 className="text-xs uppercase tracking-widest text-pitch-500">{t("s.account")}</h2>
@@ -71,6 +104,7 @@ export default function SettingsPage() {
           <button className="btn-ghost flex items-center gap-2" onClick={async () => { await signOut(); router.replace("/login"); }}><LogOut className="w-4 h-4" />{t("s.signOut")}</button>
           <LangSwitch />
         </div>
+        <Link href="/login?mode=reset" className="btn-ghost inline-flex items-center gap-2"><KeyRound className="w-4 h-4" />{t("s.changePassword")}</Link>
       </section>
 
       {isOwner && PUBLIC_DISCOVERY_ENABLED && <PublicProfileSettings key={team.id} team={team} reload={reload} />}
@@ -165,7 +199,7 @@ export default function SettingsPage() {
                   const url = new URL("/login", window.location.origin);
                   url.searchParams.set("mode", "join");
                   url.searchParams.set("code", i.code);
-                  say((await copyText(url.toString())) ? t("s.inviteLinkCopied") : t("c.copyFail"));
+                  if (await copyText(url.toString())) ok(t("s.inviteLinkCopied")); else fail(t("c.copyFail"));
                 }}><Copy className="w-4 h-4" /></button>
                 <button aria-label={t("s.deleteInvite")} className="p-1.5 text-pitch-500 hover:text-red-400" onClick={() => run(async () => { await deleteInvite(i.code); await refresh(); })}><Trash2 className="w-4 h-4" /></button>
               </div>
@@ -174,6 +208,32 @@ export default function SettingsPage() {
           </>
         )}
       </section>
+
+      {isOwner && (
+        <section className="space-y-2">
+          <h2 className="text-xs uppercase tracking-widest text-pitch-500">{t("s.data")}</h2>
+          <div className="surface p-4 space-y-3">
+            <p className="text-xs text-pitch-400">{t("s.backupHelp")}</p>
+            <button className="btn-primary flex items-center gap-2 disabled:opacity-60" disabled={working} onClick={downloadBackup}>
+              <Download className="w-4 h-4" />{working ? t("c.wait") : t("s.backup")}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {isFounder && (
+        <section className="space-y-2">
+          <h2 className="text-xs uppercase tracking-widest text-red-400">{t("s.danger")}</h2>
+          <form onSubmit={removeClub} className="surface border border-red-500/30 p-4 space-y-3">
+            <p className="text-xs text-pitch-300">{t("s.deleteHelp", { name: team.name })}</p>
+            <Field label={t("s.deleteType")}>
+              <input className="input-field" value={deleteName} onChange={(e) => setDeleteName(e.target.value)} autoComplete="off" spellCheck={false} placeholder={team.name} />
+            </Field>
+            <button className="rounded-lg px-4 py-2 text-sm font-medium bg-red-500 text-white disabled:opacity-40"
+              disabled={working || deleteName.trim() !== team.name.trim()}>{t("s.deleteBtn")}</button>
+          </form>
+        </section>
+      )}
     </div>
   );
 }

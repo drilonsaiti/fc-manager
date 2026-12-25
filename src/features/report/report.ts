@@ -1,7 +1,7 @@
 import { formatDay, formatTime } from "@/i18n/dates";
 import type { Lineup, Match, MatchEvent } from "@/types";
 import { fromEntries, startersOf } from "@/features/lineup/lineup";
-import { computeScore, onPitch, sortEvents } from "@/features/matchday/stats";
+import { computeScore, playedSoFar, sortEvents } from "@/features/matchday/stats";
 
 export interface PersonRef { name: string; number: number | null }
 
@@ -102,10 +102,11 @@ export function buildReport(input: ReportInput): MatchReport {
     startingXI = startersOf(state).map(({ slot, playerId }) => ({
       label: slot.label, number: players.get(playerId)?.number ?? null, name: name(playerId)!,
     }));
-    const played = new Set(onPitch([], events.filter((e) => e.type === "sub"))); // came on at some point
+    // Came on at some point. Matched by player, not by name: two players can share a name,
+    // and someone who came on and was later taken off or sent off still played.
+    const played = playedSoFar([], events);
     bench = state.bench.map((id) => ({
-      number: players.get(id)?.number ?? null, name: name(id)!,
-      played: played.has(id) || subs.some((s) => s.on === name(id)),
+      number: players.get(id)?.number ?? null, name: name(id)!, played: played.has(id),
     }));
   }
 

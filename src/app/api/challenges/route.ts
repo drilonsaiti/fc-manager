@@ -18,7 +18,11 @@ export async function GET(req: NextRequest) {
   const team = req.nextUrl.searchParams.get("team");
   if (!actor) return json({ error: "unauthorized" }, 401);
   if (!team || !UUID.test(team)) return json({ error: "bad_request" }, 400);
-  const { data, error } = await serviceClient().rpc("team_challenge_inbox", { p_actor: actor, p_team: team });
+  const service = serviceClient();
+  // Nothing else closes challenges whose date has passed, so do it before listing them.
+  // Best effort: an error here must not hide the inbox.
+  await service.rpc("expire_challenges");
+  const { data, error } = await service.rpc("team_challenge_inbox", { p_actor: actor, p_team: team });
   if (error) return json({ error: "not_allowed" }, 403);
   return json(data ?? { challenges: [], requests: [], notifications: [] });
 }

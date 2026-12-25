@@ -7,12 +7,14 @@ interface EntryRow {
 }
 
 export async function getLineup(matchId: string): Promise<Lineup | null> {
-  const head = unwrap(await supabase().from("lineups").select("formation").eq("match_id", matchId).limit(1)) as { formation: string }[];
-  if (!head[0]) return null;
-  const [entryResult, matchResult] = await Promise.all([
+  // One round trip instead of two: all three reads are independent.
+  const [headResult, entryResult, matchResult] = await Promise.all([
+    supabase().from("lineups").select("formation").eq("match_id", matchId).limit(1),
     supabase().from("lineup_entries").select("player_id, role, slot_id, x, y, sort").eq("match_id", matchId),
     supabase().from("matches").select("format").eq("id", matchId).limit(1),
   ]);
+  const head = unwrap(headResult) as { formation: string }[];
+  if (!head[0]) return null;
   const rows = unwrap(entryResult) as EntryRow[];
   const matchRows = unwrap(matchResult) as { format: Lineup["format"] }[];
   const entries: LineupEntry[] = rows.map((r) => ({
@@ -32,13 +34,19 @@ export async function saveLineup(matchId: string, formation: string, entries: Li
 
 export interface LineupSource { matchId: string; opponent: string; kickoff: Date; formation: string; format: Lineup["format"] }
 
-/** Earlier matches that have a saved lineup, for "duplicate a previous lineup". */
-export async function listLineupSources(teamId: string, excludeMatchId: string): Promise<LineupSource[]> {
-  const heads = unwrap(await supabase().from("lineups").select("match_id, formation")
-    .eq("team_id", teamId).neq("match_id", excludeMatchId)) as { match_id: string; formation: string }[];
-  if (heads.length === 0) return [];
+/**
+ * Recent matches of the same format that have a saved lineup, for "duplicate a previous lineup".
+ * Only the same format: an 11-a-side lineup cannot be saved on a 7-a-side match. The lookup is
+ * bounded (latest 40 matches) so the request stays small however long the club's history is.
+ */
+export async function listLineupSources(teamId: string, excludeMatchId: string, format: Lineup["format"]): Promise<LineupSource[]> {
   const matches = unwrap(await supabase().from("matches").select("id, opponent, kickoff, format")
-    .in("id", heads.map((h) => h.match_id)).order("kickoff", { ascending: false }).limit(10)) as { id: string; opponent: string; kickoff: string; format: Lineup["format"] }[];
+    .eq("team_id", teamId).eq("format", format).neq("id", excludeMatchId)
+    .order("kickoff", { ascending: false }).limit(40)) as { id: string; opponent: string; kickoff: string; format: Lineup["format"] }[];
+  if (matches.length === 0) return [];
+  const heads = unwrap(await supabase().from("lineups").select("match_id, formation")
+    .in("match_id", matches.map((m) => m.id))) as { match_id: string; formation: string }[];
   const formation = new Map(heads.map((h) => [h.match_id, h.formation]));
-  return matches.map((m) => ({ matchId: m.id, opponent: m.opponent, kickoff: new Date(m.kickoff), formation: formation.get(m.id) ?? "4-4-2", format: m.format }));
+  return matches.filter((m) => formation.has(m.id)).slice(0, 10)
+    .map((m) => ({ matchId: m.id, opponent: m.opponent, kickoff: new Date(m.kickoff), formation: formation.get(m.id)!, format: m.format }));
 }

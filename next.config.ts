@@ -14,13 +14,20 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
 
+const noIndex = { key: "X-Robots-Tag", value: "noindex, nofollow" };
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
       // Player links carry a secret in the URL (?p=<code>): never leak it, not even the path.
-      { source: "/a/:token*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      // They also list the squad's names, so search engines must never index one that leaks.
+      // (noindex only works if crawlers may fetch the page, so /a/ is not blocked in robots.txt.)
+      { source: "/a/:token*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }, noIndex] },
+      // The signed-in app and the API have nothing for search engines either.
+      ...["api", "login", "dashboard", "matches", "players", "trainings", "challenges", "stats", "settings"]
+        .map((section) => ({ source: `/${section}/:path*`, headers: [noIndex] })),
     ];
   },
 };

@@ -6,11 +6,13 @@ Built for "I have 5 minutes before kick-off". Next.js 16 · Supabase (Postgres) 
 ## Set up (about 10 minutes, all free)
 
 1. **Create a Supabase project** (free plan).
-2. **Run the schema:** Supabase → SQL Editor → run every file in `supabase/migrations/` in order (`0001_init.sql` … `0006_hardening_indexes.sql`). *(Upgrading? Run only the files after the last one you ran.)*
+2. **Run the schema:** Supabase → SQL Editor → run every file in `supabase/migrations/` in order (`0001_init.sql` … `0008_audit_round_two.sql`). *(Upgrading? Run only the files after the last one you ran.)*
 3. **Auth settings:** Authentication → Providers → Email → turn **off "Confirm email"** (coaches sign up with email + password; players never sign up) and set **minimum password length to 8** (the sign-up form asks for 8+; older 6-character passwords can still sign in). Recommended: under Authentication → Attack Protection turn on **CAPTCHA** with provider **Cloudflare Turnstile** (free) and paste its secret key, then set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (step 4) to the matching site key. Turn on both or neither: with only the Supabase side on, nobody can sign in.
+   **Password reset:** under Authentication → URL Configuration set **Site URL** to your app's address and add `https://<your-app>/login` to **Redirect URLs** (plus `http://localhost:3000/login` for local work). "Forgot password?" emails a link that opens `/login?mode=reset`. The built-in Supabase mailer only sends a few emails per hour; add your own SMTP under Authentication → Emails for real use.
 4. **Env vars:** copy `.env.local.example` to `.env.local` and fill it in
    (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and the **server-only** `SUPABASE_SERVICE_ROLE_KEY`, plus any long random `LINK_HASH_SALT`).
    Set the same variables on your host (e.g. Vercel). Never expose the service-role key to the browser.
+   Also set `NEXT_PUBLIC_SITE_URL` to your public address (used in `robots.txt` and the sitemap).
    To run the admin app without the public landing page, team profiles, team discovery, open matches, or opponent challenges, set `NEXT_PUBLIC_ENABLE_PUBLIC_DISCOVERY=false` and rebuild/redeploy. Visitors to `/` are sent to login. It defaults to `true` to preserve existing installs. Player availability links (`/a/<token>`) continue to work.
 5. `npm install && npm run dev`, open the app, **New club** → create your account and club.
 6. *(Free plan)* Supabase pauses a project after a week of no use. Set the GitHub repository variable `APP_URL`; `.github/workflows/keepalive.yml` then pings `/api/keepalive` twice a week.
@@ -38,6 +40,8 @@ The browser never talks to the public tables: only the server route, using the s
 
 ## Security model
 Every table carries `team_id`; Row Level Security restricts reads to club members and writes to owner/coach/staff. Composite foreign keys make cross-club references impossible. Tested against a real Postgres engine (`npm test`).
+
+Player links (`/a/<token>`) and the signed-in app are sent with `X-Robots-Tag: noindex`, so a link that leaks is never listed by a search engine. Owners can download everything the club has stored (Settings → Your data), and the founder can delete the club and all of its data (Settings → Delete club).
 
 ## Scripts
 `npm run dev` · `npm run lint` · `npm test` (200+ tests incl. SQL/RLS) · `npm run build`

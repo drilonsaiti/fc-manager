@@ -118,3 +118,19 @@ describe("pdf", () => {
     expect(() => buildReportPdf(r)).not.toThrow();
   });
 });
+
+describe("bench: who came on", () => {
+  it("goes by the player, not the name (two players can share a name)", () => {
+    const twins = new Map(players);
+    twins.set("s2", { name: "Sub", number: 15 }); // same name as s1, who is the one that came on
+    const r = buildReport(base({ players: twins }));
+    expect(r.bench).toEqual([
+      { number: 14, name: "Sub", played: true },
+      { number: 15, name: "Sub", played: false },
+    ]);
+  });
+  it("still counts a substitute who came on and was later taken off again", () => {
+    const r = buildReport(base({ events: [ev("sub", 50, "gk", "s1"), ev("sub", 80, "s1", "s2")] }));
+    expect(r.bench.map((b) => b.played)).toEqual([true, true]);
+  });
+});

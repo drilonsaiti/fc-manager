@@ -140,6 +140,6 @@ describe("join_team", () => {
     expect(await run(db, SYSTEM, "select role from public.team_members where team_id = $1 and user_id = $2", [teamId, newcomer]))
       .toEqual([{ role: "coach" }]);
     // Now it is used: a third person cannot use it.
-    await expect(run(db, user(coach), "select public.join_team($1, 'C')", [inv.code])).rejects.toThrow(/invalid or expired/);
+    expect(await run(db, user(coach), "select public.join_team($1, 'C') as team", [inv.code])).toEqual([{ team: null }]);
   });
 });

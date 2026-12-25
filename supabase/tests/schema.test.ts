@@ -65,7 +65,7 @@ describe("invites", () => {
     await expect(run(db, user(coach), "insert into public.players (team_id, name) values ($1, 'Luan') returning id", [teamId]))
       .resolves.toHaveLength(1);
 
-    await expect(run(db, user(late), "select public.join_team($1, 'Late')", [inv.code])).rejects.toThrow(/invalid or expired/);
+    expect(await run(db, user(late), "select public.join_team($1, 'Late') as team", [inv.code])).toEqual([{ team: null }]);
   });
 
   it("expired and unknown codes are rejected", async () => {
@@ -74,8 +74,8 @@ describe("invites", () => {
     const [inv] = await run<{ code: string }>(db, user(owner),
       "insert into public.team_invites (team_id, role, created_by, expires_at) values ($1, 'staff', $2, now() - interval '1 minute') returning code",
       [teamId, owner]);
-    await expect(run(db, user(other), "select public.join_team($1, 'X')", [inv.code])).rejects.toThrow(/invalid or expired/);
-    await expect(run(db, user(other), "select public.join_team('nope', 'X')")).rejects.toThrow(/invalid or expired/);
+    expect(await run(db, user(other), "select public.join_team($1, 'X') as team", [inv.code])).toEqual([{ team: null }]);
+    expect(await run(db, user(other), "select public.join_team('nope', 'X') as team")).toEqual([{ team: null }]);
   });
 
   it("only the owner can create invites; coaches cannot rename the team or promote themselves", async () => {

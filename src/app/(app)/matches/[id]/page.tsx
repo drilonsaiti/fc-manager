@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Megaphone, Pencil, Trash2, XCircle } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useAvailability, useMatch, usePlayers } from "@/hooks/data";
+import { useAvailability, useInvalidate, useMatch, usePlayers } from "@/hooks/data";
 import { deleteMatch, setMatchStatus, updateMatch } from "@/lib/db/matches";
 import { friendlyError } from "@/lib/db/util";
 import { AvailabilityPanel } from "@/components/availability/AvailabilityPanel";
@@ -34,8 +34,16 @@ export default function MatchPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { t } = useT();
-  const { team, canManage } = useAuth();
-  const { match, loading, mutate } = useMatch(id);
+  const { team, teams, switchTeam, canManage } = useAuth();
+  const { match, loading, mutate: mutateMatch } = useMatch(id);
+  const invalidate = useInvalidate();
+  // After any change to this match, the lists and season numbers that include it are out of date too.
+  const mutate = () => { void invalidate("matches", "season-stats"); return mutateMatch(); };
+
+  // Opened a match of another of the coach's teams (a bookmark, or a link from a challenge):
+  // switch to that team, otherwise its lineup would be built from the wrong squad.
+  const otherTeam = match && team && match.teamId !== team.id && teams.some((m) => m.team.id === match.teamId) ? match.teamId : null;
+  useEffect(() => { if (otherTeam) switchTeam(otherTeam); }, [otherTeam, switchTeam]);
   const { players } = usePlayers(team?.id);
   const { rows } = useAvailability("match", id, players);
   const [tab, setTab] = useState<Tab | null>(null);
@@ -55,8 +63,8 @@ export default function MatchPage() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [lineupDirty]);
 
-  if (loading) return <PageLoader />;
-  if (!match || !team) return <p className="text-pitch-400">{t("m.notFound")} <Link className="underline" href="/matches">{t("m.backToMatches")}</Link></p>;
+  if (loading || otherTeam) return <PageLoader />;
+  if (!match || !team || match.teamId !== team.id) return <p className="text-pitch-400">{t("m.notFound")} <Link className="underline" href="/matches">{t("m.backToMatches")}</Link></p>;
 
   // Sensible default tab for where the match is in its life.
   const current: Tab = tab ?? (match.status === "scheduled" ? "availability" : match.status === "live" ? "matchday" : "report");
@@ -79,7 +87,7 @@ export default function MatchPage() {
             <button className="btn-ghost flex items-center gap-1.5" onClick={() => run(async () => { await setMatchStatus(match.id, match.status === "cancelled" ? "scheduled" : "cancelled"); await mutate(); })}>
               <XCircle className="w-4 h-4" />{match.status === "cancelled" ? t("m.reinstate") : t("m.cancelMatch")}
             </button>
-            <button className="btn-ghost flex items-center gap-1.5 text-red-400" onClick={() => confirm(t("m.confirmDelete")) && run(async () => { await deleteMatch(match.id); router.replace("/matches"); })}>
+            <button className="btn-ghost flex items-center gap-1.5 text-red-400" onClick={() => confirm(t("m.confirmDelete")) && run(async () => { await deleteMatch(match.id); await invalidate("matches", "season-stats"); router.replace("/matches"); })}>
               <Trash2 className="w-4 h-4" />{t("c.delete")}
             </button>
           </div>

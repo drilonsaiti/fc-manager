@@ -1,3 +1,42 @@
+# Second audit (December 2026)
+
+## Do these before deploying
+1. **Supabase SQL editor:** run `supabase/migrations/0008_audit_round_two.sql`.
+2. **Supabase → Authentication → URL Configuration:** set the Site URL and add `https://<your-app>/login` to Redirect URLs (needed for "Forgot password?").
+3. Set `NEXT_PUBLIC_SITE_URL` on your host.
+
+## Security and privacy
+- Invite codes: wrong guesses now count against the attempt limit (they were rolled back with the error, so the limit never applied); new codes are 20 characters.
+- Player links and the signed-in app are `noindex`; `robots.txt` added.
+- The public search API is rate-limited per visitor and only accepts whole-number paging values.
+- A challenge can be confirmed once only (it could be repeated to flood the other club with notifications).
+- Starting a new season is owner-only in the database too; a cancelled match cannot be given a result.
+- TRUNCATE / REFERENCES / TRIGGER revoked from the API roles. The SQL tests now run with Supabase's default grants, and assert the exact list of functions a signed-in user may call.
+
+## New
+- **Forgot password / change password** (there was no way back into an account).
+- **Download backup** (Settings → Your data) and **Delete club** (founder only). A club with match history could not be deleted at all before, not even from the Supabase dashboard.
+
+## Bugs
+- Report: substitutions were shown the wrong way round on screen; bench "came on" was matched by name instead of by player.
+- A match created from an accepted challenge could not be deleted.
+- Challenges never expired (nothing ran the expiry) and could be accepted after their date.
+- Copying a lineup from a match of another format made Save fail; only same-format lineups are offered now.
+- The backup export stopped at 1000 rows per table (and had no button).
+- Errors were shown in the green "saved" style in Settings, Availability, Lineup, Report and Challenges.
+- Lists stayed stale for a few seconds after deleting or finishing a match.
+- Opening a match of another of your teams showed it with the wrong squad; the app now switches team.
+- Full time builds the stats from the freshest timeline (a second coach's last entries were missed).
+- Public team page: kick-off times were printed in the server's time zone.
+
+## Performance
+- Team search: typing in a filter reloaded all three lists on every keystroke; filters are debounced and each list reloads on its own.
+- Public team page makes one database round trip instead of two; opening a lineup makes one instead of two.
+- The challenge inbox returns the newest 100 requests / 50 notifications instead of everything; two new indexes.
+
+## Repo
+- `.idea/` and `tsconfig.tsbuildinfo` are removed from git (they are already in `.gitignore`).
+
 # Security, performance and UX review (December 2026)
 
 ## Do these before deploying

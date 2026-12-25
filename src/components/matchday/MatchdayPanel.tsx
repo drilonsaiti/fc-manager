@@ -33,7 +33,7 @@ export function describeEvent(e: MatchEvent, name: (id: string | null) => string
 
 export function MatchdayPanel({ match, players, onMatchChange }: { match: Match; players: Player[]; onMatchChange: () => void }) {
   const { t } = useT();
-  const { team, canManage } = useAuth();
+  const { canManage } = useAuth();
   const { events, mutate } = useEvents(match.id, match.status === "live");
   const { lineup } = useLineup(match.id);
   const [now, setNow] = useState(() => new Date());
@@ -50,7 +50,7 @@ export function MatchdayPanel({ match, players, onMatchChange }: { match: Match;
   }, [live]);
 
   const byId = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
-  const name = (id: string | null) => (id ? byId.get(id)?.name ?? "Unknown" : "—");
+  const name = (id: string | null) => (id ? byId.get(id)?.name ?? t("r.unknownPlayer") : "—");
   const starters = useMemo(() => (lineup?.entries ?? []).filter((e) => e.role === "starter").map((e) => e.playerId), [lineup]);
   const hasLineup = starters.length > 0;
   const sorted = useMemo(() => sortEvents(events), [events]);
@@ -63,8 +63,8 @@ export function MatchdayPanel({ match, players, onMatchChange }: { match: Match;
   }
 
   async function add(type: EventType, side: Side, minuteValue: number, playerId: string | null, related: string | null) {
-    if (!team) return;
-    await addEvent(match.id, team.id, { type, side, minute: minuteValue, playerId, relatedPlayerId: related });
+    // The match's own team, not whichever team happens to be selected in the switcher.
+    await addEvent(match.id, match.teamId, { type, side, minute: minuteValue, playerId, relatedPlayerId: related });
     await mutate();
   }
 
@@ -158,7 +158,10 @@ export function MatchdayPanel({ match, players, onMatchChange }: { match: Match;
 
       <Modal open={finishing} onClose={() => setFinishing(false)} title={t("md.fullTime")} size="sm">
         <FinishForm ours={score.us} theirs={score.them} onCancel={() => setFinishing(false)} onConfirm={async (o, t) => {
-          await finishMatch(match.id, o, t, buildPlayerStats({ starters, events: sorted, durationMinutes: match.durationMinutes }));
+          // Another coach may have recorded something in the last seconds: build the stats from
+          // the timeline as it is now, not as this phone last saw it.
+          const latest = sortEvents((await mutate()) ?? events);
+          await finishMatch(match.id, o, t, buildPlayerStats({ starters, events: latest, durationMinutes: match.durationMinutes }));
           setFinishing(false); onMatchChange();
         }} />
       </Modal>
@@ -212,7 +215,7 @@ function EventSheet({ draft, defaultMinute, duration, players, starters, events,
   const [busy, setBusy] = useState(false);
 
   const active = players.filter((p) => p.active);
-  const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? "Unknown";
+  const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? t("r.unknownPlayer");
   const m = Math.max(0, Math.min(Number(minute) || 0, duration + 20));
   const pitch = new Set(hasLineup ? onPitch(starters, events, m) : active.map((p) => p.id));
   const played = playedSoFar(starters, events);

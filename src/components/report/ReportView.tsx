@@ -9,6 +9,8 @@ import { buildReport, reportToText } from "@/features/report/report";
 import { copyText } from "@/lib/utils/clipboard";
 import { reportLabels } from "@/i18n/labels";
 import { useT } from "@/i18n";
+import { cn } from "@/lib/utils/cn";
+import { noticeProps, useNotice } from "@/hooks/useNotice";
 import type { Match, Player } from "@/types";
 
 export function ReportView({ match, players, teamName, onChange }: { match: Match; players: Player[]; teamName: string; onChange: () => void }) {
@@ -17,7 +19,7 @@ export function ReportView({ match, players, teamName, onChange }: { match: Matc
   const { lineup } = useLineup(match.id);
   const { events } = useEvents(match.id);
   const [notes, setNotes] = useState(match.notes ?? "");
-  const [note, setNote] = useState("");
+  const { notice, ok, fail } = useNotice(2500);
 
   const labels = useMemo(() => reportLabels(t), [t]);
   const report = useMemo(() => buildReport({
@@ -25,17 +27,15 @@ export function ReportView({ match, players, teamName, onChange }: { match: Matc
     players: new Map(players.map((p) => [p.id, { name: p.name, number: p.number }])),
   }), [teamName, match, events, lineup, players, locale, labels]);
 
-  const say = (t: string) => { setNote(t); setTimeout(() => setNote(""), 2500); };
-
   async function pdf() {
     try {
       const [{ buildReportPdf, reportFileName }, fonts] = await Promise.all([import("@/features/report/pdf"), loadPdfFonts()]);
       buildReportPdf(report, labels, fonts).save(reportFileName(report));
-    } catch { say(t("r.noPdf")); }
+    } catch { fail(t("r.noPdf")); }
   }
 
   async function saveNotes() {
-    try { await setMatchNotes(match.id, notes); onChange(); say(t("r.notesSaved")); } catch (e) { say(friendlyError(e)); }
+    try { await setMatchNotes(match.id, notes); onChange(); ok(t("r.notesSaved")); } catch (e) { fail(friendlyError(e)); }
   }
 
   const final = match.status === "final";
@@ -50,14 +50,14 @@ export function ReportView({ match, players, teamName, onChange }: { match: Matc
 
       <div className="flex flex-wrap gap-2 print:hidden">
         <button className="btn-primary flex items-center gap-2" onClick={pdf}><Download className="w-4 h-4" />{t("r.pdf")}</button>
-        <button className="surface-2 px-4 py-2 text-sm flex items-center gap-2" onClick={async () => say((await copyText(reportToText(report, labels))) ? t("r.copiedText") : t("c.copyFail"))}><Copy className="w-4 h-4" />{t("r.copyText")}</button>
+        <button className="surface-2 px-4 py-2 text-sm flex items-center gap-2" onClick={async () => { if (await copyText(reportToText(report, labels))) ok(t("r.copiedText")); else fail(t("c.copyFail")); }}><Copy className="w-4 h-4" />{t("r.copyText")}</button>
         <button className="surface-2 px-4 py-2 text-sm flex items-center gap-2" onClick={() => window.print()}><Printer className="w-4 h-4" />{t("r.print")}</button>
       </div>
-      <p role="status" className="text-xs text-green-400 min-h-4">{note}</p>
+      <p role={noticeProps(notice).role} className={cn("text-xs min-h-4", noticeProps(notice).className)}>{notice?.text}</p>
 
       {report.goals.length > 0 && <Block title={t("r.goals")}>{report.goals.map((g, i) => <li key={i}>{g.minute}&apos; — {g.text} <span className="text-pitch-500">({g.forTeam === "us" ? teamName : match.opponent})</span></li>)}</Block>}
       {report.cards.length > 0 && <Block title={t("r.cards")}>{report.cards.map((c, i) => <li key={i}>{c.minute}&apos; — {c.kind === "yellow" ? "🟨" : c.kind === "red" ? "🟥" : "🟨🟥"} {c.player}</li>)}</Block>}
-      {report.subs.length > 0 && <Block title={t("r.subs")}>{report.subs.map((s, i) => <li key={i}>{s.minute}&apos; — {s.on} ➜ {s.off}</li>)}</Block>}
+      {report.subs.length > 0 && <Block title={t("r.subs")}>{report.subs.map((s, i) => <li key={i}>{s.minute}&apos; — {s.off} ➜ {s.on}</li>)}</Block>}
       {report.startingXI.length > 0 && <Block title={t("r.xi")}>{report.startingXI.map((p, i) => <li key={i}><span className="text-pitch-500 tabular-nums">{p.number ?? "–"}</span> {p.name} <span className="text-pitch-500 text-xs">{p.label}</span></li>)}</Block>}
       {report.bench.length > 0 && <Block title={t("r.bench")}>{report.bench.map((p, i) => <li key={i}><span className="text-pitch-500 tabular-nums">{p.number ?? "–"}</span> {p.name}{p.played ? " ✓" : ""}</li>)}</Block>}
 

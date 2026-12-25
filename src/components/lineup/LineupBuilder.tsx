@@ -50,7 +50,9 @@ export function LineupBuilder({ match, teamName, players, availability, readOnly
 
   const [draft, setDraft] = useState<LineupState | null>(null);
   const [sel, setSel] = useState<Selection>(null);
-  const [message, setMessage] = useState("");
+  const [message, setMsg] = useState({ text: "", error: false });
+  /** Status line next to Save. Failures are shown as errors, not in the "saved" colour. */
+  const setMessage = useCallback((text: string, error = false) => setMsg({ text, error }), []);
   const [sources, setSources] = useState<LineupSource[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [customFormation, setCustomFormation] = useState("");
@@ -120,7 +122,7 @@ export function LineupBuilder({ match, teamName, players, availability, readOnly
     });
     setSel(null);
     setMessage("");
-  }, [saved]);
+  }, [saved, setMessage]);
   const { drag, begin, wasDrag } = useDrag(handleDrop);
   const dragging = drag?.item.playerId ?? null;
 
@@ -151,29 +153,29 @@ export function LineupBuilder({ match, teamName, players, availability, readOnly
   // ── actions ────────────────────────────────────────────────────
   async function save() {
     if (!team) return;
-    if (issues.errors.length) return setMessage(trDyn(`issue.${issues.errors[0].code}`, issues.errors[0].message).replace(/\{(\w+)\}/g, (_, k: string) => String(issues.errors[0].params?.[k] ?? "")));
+    if (issues.errors.length) return setMessage(trDyn(`issue.${issues.errors[0].code}`, issues.errors[0].message).replace(/\{(\w+)\}/g, (_, k: string) => String(issues.errors[0].params?.[k] ?? "")), true);
     setSaving(true);
     try {
       await saveLineup(matchId, state.formation, toEntries(state));
       await mutate();
       setDraft(null);
       setMessage(t("l.savedMsg"));
-    } catch (e) { setMessage(friendlyError(e)); } finally { setSaving(false); }
+    } catch (e) { setMessage(friendlyError(e), true); } finally { setSaving(false); }
   }
 
   async function openSources() {
     if (!team) return;
-    try { setSources(await listLineupSources(team.id, matchId)); } catch (e) { setMessage(friendlyError(e)); }
+    try { setSources(await listLineupSources(team.id, matchId, match.format)); } catch (e) { setMessage(friendlyError(e), true); }
   }
 
   async function duplicate(src: LineupSource) {
     try {
       const l = await getLineup(src.matchId);
       if (!l) return;
-      setDraft(keepOnly(fromEntries(l.formation, l.entries, src.format ?? "11v11"), activeIds));
+      setDraft(keepOnly(fromEntries(l.formation, l.entries, match.format), activeIds));
       setSources(null);
       setMessage(t("l.copiedFrom", { opponent: src.opponent }));
-    } catch (e) { setMessage(friendlyError(e)); }
+    } catch (e) { setMessage(friendlyError(e), true); }
   }
 
   async function image(share: boolean) {
@@ -197,7 +199,7 @@ export function LineupBuilder({ match, teamName, players, availability, readOnly
       a.href = url; a.download = file.name; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
       setMessage(t("l.imageSaved"));
-    } catch { setMessage(t("l.imageFail")); }
+    } catch { setMessage(t("l.imageFail"), true); }
   }
 
   if (loading) return <p className="text-sm text-pitch-400">{t("l.loading")}</p>;
@@ -319,7 +321,7 @@ export function LineupBuilder({ match, teamName, players, availability, readOnly
             <button className="btn-primary flex items-center gap-2 py-2.5 px-4 whitespace-nowrap disabled:opacity-50" disabled={!dirty || saving} onClick={save}>
               <Save className="w-4 h-4" />{saving ? t("c.saving") : dirty ? t("l.save") : t("l.saved")}
             </button>
-            <span role="status" className="text-xs text-green-400 truncate">{message}</span>
+            <span role={message.error ? "alert" : "status"} className={cn("text-xs truncate", message.error ? "text-red-400" : "text-green-400")}>{message.text}</span>
             <button type="button" aria-expanded={trayOpen} aria-label={t("l.trayToggle")} onClick={() => setTrayOpen((o) => !o)}
               className="md:hidden ml-auto shrink-0 flex items-center gap-1.5 px-3 h-10 rounded-lg border border-white/10 text-xs text-pitch-300">
               {!trayOpen && <span>{t("l.bench", { n: state.bench.length })} · {t("l.squad", { n: pool.length })}</span>}
@@ -361,7 +363,7 @@ export function LineupBuilder({ match, teamName, players, availability, readOnly
 
         {!editable && (
           <>
-            <span role="status" className="text-xs text-green-400">{message}</span>
+            <span role={message.error ? "alert" : "status"} className={cn("text-xs", message.error ? "text-red-400" : "text-green-400")}>{message.text}</span>
             {placed.length === 0 && <p className="text-sm text-pitch-400">{t("l.none")}</p>}
           </>
         )}

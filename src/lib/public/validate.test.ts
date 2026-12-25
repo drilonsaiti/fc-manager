@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MIN_ELAPSED_MS, clientIp, isToken, originAllowed, validateSubmission, visitorKey } from "./validate";
+import { MIN_ELAPSED_MS, clientIp, pageNumber, isToken, originAllowed, validateSubmission, visitorKey } from "./validate";
 
 const token = "a".repeat(32);
 const player = "11111111-1111-4111-8111-111111111111";
@@ -95,5 +95,19 @@ describe("personal code", () => {
   });
   it("accepts null (shared link)", () => {
     expect(validateSubmission(token, { ...good, code: null })).toMatchObject({ kind: "ok", code: null });
+  });
+});
+
+describe("pageNumber", () => {
+  it("accepts whole numbers and keeps them in range", () => {
+    expect(pageNumber("12", 30, 1, 100)).toBe(12);
+    expect(pageNumber("0", 30, 1, 100)).toBe(1);
+    expect(pageNumber("5000", 30, 1, 100)).toBe(100);
+    expect(pageNumber("999999999", 0, 0, 5000)).toBe(5000);
+  });
+  it("falls back for anything that is not a plain whole number", () => {
+    for (const raw of [null, "", "abc", "1.5", "1e9", "-3", " 4", "12345678901"]) {
+      expect(pageNumber(raw, 30, 1, 100)).toBe(30);
+    }
   });
 });

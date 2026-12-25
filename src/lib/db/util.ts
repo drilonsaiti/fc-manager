@@ -31,7 +31,8 @@ export function friendlyError(e: unknown, fallback?: string): string {
   if (code === "23503") return tr("err.inUse");
   if (code === "23514") return tr("err.invalid");
   if (/invalid or expired code/i.test(msg)) return tr("err.badCode");
-  if (/too many attempts|team limit/i.test(msg)) return tr("err.tooMany");
+  if (/too many attempts|team limit|rate limit|security purposes/i.test(msg)) return tr("err.tooMany");
+  if (/different from the old password/i.test(msg)) return tr("login.samePassword");
   if (/Invalid login credentials/i.test(msg)) return tr("err.badLogin");
   if (/already registered|User already/i.test(msg)) return tr("err.emailTaken");
   if (/Password should be at least|weak password/i.test(msg)) return tr("err.shortPassword");

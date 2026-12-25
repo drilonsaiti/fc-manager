@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { serviceClient } from "@/lib/supabase/server";
 import { PUBLIC_DISCOVERY_ENABLED } from "@/lib/config/features";
+import { clientIp, pageNumber, visitorKey } from "@/lib/public/validate";
 
 export const dynamic = "force-dynamic";
 // Only successful answers are shared from the CDN cache; an error (e.g. a database hiccup) must not
@@ -19,18 +20,35 @@ const dateEnd = (v: string | null) => {
   return date(v);
 };
 
+/** Searches per visitor per minute. The page itself needs three per filter change. */
+const SEARCHES_PER_MINUTE = 120;
+
 export async function GET(req: NextRequest) {
   if (!PUBLIC_DISCOVERY_ENABLED) return json({ error: "not_found" }, 404);
   const q = req.nextUrl.searchParams;
   const action = q.get("action");
   const db = serviceClient();
+
+  // These searches are open to everyone and every new search text misses the CDN cache, so one
+  // script could keep the database busy. Limit each visitor (skipped when the address is unknown,
+  // so that visitors never share one bucket).
+  const salt = process.env.LINK_HASH_SALT ?? process.env.PUBLIC_LINK_SALT;
+  const ip = clientIp(req.headers);
+  if (salt && ip) {
+    const { data: allowed, error } = await db.rpc("public_rate_ok", {
+      p_key: `disc:${visitorKey(ip, salt)}`, p_max: SEARCHES_PER_MINUTE, p_window_seconds: 60,
+    });
+    if (!error && allowed === false) return json({ error: "rate_limited" }, 429);
+  }
+
+  const limit = pageNumber(q.get("limit"), 30, 1, 100);
+  const offset = pageNumber(q.get("offset"), 0, 0, 5000);
   let result;
   if (action === "directory") {
     result = await db.rpc("public_team_directory", {
       p_query: text(q.get("q")), p_format: text(q.get("format"), 16),
       p_area: text(q.get("area")), p_level: text(q.get("level"), 24),
-      p_limit: Math.min(100, Math.max(1, Number(q.get("limit") ?? 30) || 30)),
-      p_offset: Math.max(0, Number(q.get("offset") ?? 0) || 0),
+      p_limit: limit, p_offset: offset,
     });
   } else if (action === "challenges") {
     result = await db.rpc("search_open_challenges", {
@@ -39,8 +57,7 @@ export async function GET(req: NextRequest) {
       p_from: date(q.get("from")) ?? new Date().toISOString(),
       p_to: dateEnd(q.get("to")) ?? new Date(Date.now() + 90 * 86400000).toISOString(),
       p_level: text(q.get("level"), 24),
-      p_limit: Math.min(100, Math.max(1, Number(q.get("limit") ?? 30) || 30)),
-      p_offset: Math.max(0, Number(q.get("offset") ?? 0) || 0),
+      p_limit: limit, p_offset: offset,
     });
   } else if (action === "matches") {
     result = await db.rpc("search_upcoming_matches", {
@@ -48,8 +65,7 @@ export async function GET(req: NextRequest) {
       p_query: text(q.get("q")),
       p_from: date(q.get("from")) ?? new Date().toISOString(),
       p_to: dateEnd(q.get("to")) ?? new Date(Date.now() + 90 * 86400000).toISOString(),
-      p_limit: Math.min(100, Math.max(1, Number(q.get("limit") ?? 30) || 30)),
-      p_offset: Math.max(0, Number(q.get("offset") ?? 0) || 0),
+      p_limit: limit, p_offset: offset,
     });
   } else if (action === "profile") {
     const slug = text(q.get("slug"), 80);

@@ -48,6 +48,15 @@ export function validateSubmission(token: string, body: unknown): Verdict {
   return { kind: "ok", token, playerId: b.playerId.toLowerCase(), status: b.status as Status, code: typeof b.code === "string" ? b.code : null };
 }
 
+/**
+ * A whole number from a query string, kept inside [min, max]. Anything else (empty, "abc",
+ * "1.5", "1e9") becomes the fallback, so a database integer parameter never gets a bad value.
+ */
+export function pageNumber(raw: string | null, fallback: number, min: number, max: number): number {
+  if (raw === null || !/^\d{1,9}$/.test(raw)) return fallback;
+  return Math.min(max, Math.max(min, Number(raw)));
+}
+
 /** Same-site requests only. A missing Origin (curl, some native clients) is allowed; a foreign one is not. */
 export function originAllowed(origin: string | null, host: string | null): boolean {
   if (!origin) return true;

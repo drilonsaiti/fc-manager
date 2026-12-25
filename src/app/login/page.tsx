@@ -10,10 +10,13 @@ import { useT, type MessageKey } from "@/i18n";
 import { LangSwitch } from "@/components/ui/LangSwitch";
 import { CAPTCHA_ENABLED, Turnstile } from "@/components/ui/Turnstile";
 
-type Mode = "signin" | "create" | "join";
+/** "forgot" asks for a reset email; "reset" is where that email's link lands to choose a new password. */
+type Mode = "signin" | "create" | "join" | "forgot" | "reset";
 
 /** New accounts need at least this many characters (set the same in Supabase → Auth → Email). */
 const MIN_PASSWORD = 8;
+
+const startMode = (m: string | null): Mode => (m === "create" || m === "join" || m === "reset" ? m : "signin");
 
 const TABS: { id: Mode; label: MessageKey }[] = [
   { id: "signin", label: "login.signin" },
@@ -31,9 +34,10 @@ function Login() {
   const { userId, member, loading, loadError, reload, signOut } = useAuth();
   const router = useRouter();
   const { t } = useT();
-  const [mode, setMode] = useState<Mode>(() => (params.get("mode") === "create" ? "create" : params.get("mode") === "join" ? "join" : "signin"));
+  const [mode, setMode] = useState<Mode>(() => startMode(params.get("mode")));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -47,8 +51,9 @@ function Login() {
   useEffect(() => { shownAt.current = Date.now(); }, []);
 
   useEffect(() => {
-    if (!loading && userId && member) router.replace("/dashboard");
-  }, [loading, userId, member, router]);
+    // The reset link signs the coach in; they must still get to choose the new password first.
+    if (!loading && userId && member && mode !== "reset") router.replace("/dashboard");
+  }, [loading, userId, member, mode, router]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -59,6 +64,41 @@ function Login() {
     if (trap.trim() !== "" || Date.now() - shownAt.current < 1200) {
       setBusy(true);
       setTimeout(() => setBusy(false), 1500);
+      return;
+    }
+
+    if (mode === "reset") {
+      if (!userId) return;
+      if (password.length < MIN_PASSWORD) return setError(t("err.shortPassword"));
+      setBusy(true);
+      try {
+        const { error: err } = await supabase().auth.updateUser({ password });
+        if (err) throw err;
+        setPassword("");
+        setInfo(t("login.resetDone"));
+        setMode("signin"); // already signed in: the redirect above takes over
+      } catch (err) {
+        setError(friendlyError(err, err instanceof Error ? err.message : undefined));
+      } finally { setBusy(false); }
+      return;
+    }
+
+    if (mode === "forgot") {
+      if (CAPTCHA_ENABLED && !captcha) return setError(t("login.errCaptcha"));
+      setBusy(true);
+      try {
+        const { error: err } = await supabase().auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: `${window.location.origin}/login?mode=reset`, captchaToken: captcha ?? undefined,
+        });
+        if (err) throw err;
+        // The same answer whether or not the address has an account, so nobody can probe for coaches' emails.
+        setInfo(t("login.resetSent"));
+      } catch (err) {
+        setError(friendlyError(err));
+      } finally {
+        setBusy(false);
+        if (CAPTCHA_ENABLED) setCaptchaReset((n) => n + 1);
+      }
       return;
     }
 
@@ -109,18 +149,20 @@ function Login() {
           <LangSwitch className="mt-4" />
         </div>
 
-        <div className="grid grid-cols-3 gap-1 p-1 surface-2 mb-4" role="tablist">
-          {TABS.map((tab) => (
-            <button key={tab.id} type="button" role="tab" aria-selected={mode === tab.id}
-              onClick={() => { setMode(tab.id); setError(""); }}
-              className={cn("py-2 rounded-lg text-xs font-medium transition-colors",
-                mode === tab.id ? "bg-white text-black" : "text-pitch-400 hover:text-white")}>
-              {t(tab.label)}
-            </button>
-          ))}
-        </div>
+        {mode !== "forgot" && mode !== "reset" && (
+          <div className="grid grid-cols-3 gap-1 p-1 surface-2 mb-4" role="tablist">
+            {TABS.map((tab) => (
+              <button key={tab.id} type="button" role="tab" aria-selected={mode === tab.id}
+                onClick={() => { setMode(tab.id); setError(""); setInfo(""); }}
+                className={cn("py-2 rounded-lg text-xs font-medium transition-colors",
+                  mode === tab.id ? "bg-white text-black" : "text-pitch-400 hover:text-white")}>
+                {t(tab.label)}
+              </button>
+            ))}
+          </div>
+        )}
 
-        {!loading && userId && !member && (
+        {!loading && userId && !member && mode !== "reset" && (
           <div role="status" className="surface p-4 mb-4 text-sm space-y-2">
             <p className="text-amber-400 font-medium">{t("login.noClub")}</p>
             {loadError && <p className="text-red-400">{t("login.loadFail", { error: loadError })}</p>}
@@ -130,7 +172,9 @@ function Login() {
         )}
 
         <form onSubmit={submit} className="surface p-5 space-y-3">
-          {mode !== "signin" && (
+          {mode === "forgot" && <p className="text-sm text-pitch-300">{t("login.resetHelp")}</p>}
+          {mode === "reset" && !loading && !userId && <p role="alert" className="text-sm text-amber-400">{t("login.resetExpired")}</p>}
+          {mode !== "signin" && mode !== "forgot" && mode !== "reset" && (
             <input className="input-field" aria-label={t("login.name")} name="name" placeholder={t("login.name")} value={name} autoComplete="name"
               onChange={(e) => setName(e.target.value)} maxLength={60} />
           )}
@@ -142,17 +186,22 @@ function Login() {
             <input className="input-field font-mono tracking-wider" aria-label={t("login.code")} name="invite-code" placeholder={t("login.code")} value={code}
               onChange={(e) => setCode(e.target.value)} autoCapitalize="none" autoComplete="off" spellCheck={false} />
           )}
-          {!(userId && mode !== "signin") && (
+          {mode === "reset" ? (userId && (
+            <input className="input-field" type="password" name="new-password" aria-label={t("login.newPassword")} placeholder={t("login.newPassword")}
+              value={password} required minLength={MIN_PASSWORD} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)} />
+          )) : !(userId && mode !== "signin" && mode !== "forgot") && (
             <>
               <input className="input-field" type="email" name="email" aria-label={t("login.email")} spellCheck={false} placeholder={t("login.email")} value={email} required
                 autoComplete="email" onChange={(e) => setEmail(e.target.value)} />
-              <input className="input-field" type="password" name="password"
-                aria-label={t(mode === "signin" ? "login.password" : "login.passwordNew")}
-                placeholder={t(mode === "signin" ? "login.password" : "login.passwordNew")} value={password}
-                // Sign-in accepts older 6-character passwords; new accounts need 8+.
-                required minLength={mode === "signin" ? 1 : MIN_PASSWORD} autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                onChange={(e) => setPassword(e.target.value)} />
-              <Turnstile onToken={setCaptcha} resetKey={captchaReset} action={mode === "signin" ? "login" : "signup"} />
+              {mode !== "forgot" && (
+                <input className="input-field" type="password" name="password"
+                  aria-label={t(mode === "signin" ? "login.password" : "login.passwordNew")}
+                  placeholder={t(mode === "signin" ? "login.password" : "login.passwordNew")} value={password}
+                  // Sign-in accepts older 6-character passwords; new accounts need 8+.
+                  required minLength={mode === "signin" ? 1 : MIN_PASSWORD} autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                  onChange={(e) => setPassword(e.target.value)} />
+              )}
+              <Turnstile onToken={setCaptcha} resetKey={captchaReset} action={mode === "signin" ? "login" : mode === "forgot" ? "recover" : "signup"} />
             </>
           )}
 
@@ -162,9 +211,19 @@ function Login() {
           </div>
 
           {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
-          <button className="btn-primary w-full py-3 disabled:opacity-60" disabled={busy}>
-            {busy ? t("c.wait") : mode === "signin" ? t("login.signin") : mode === "create" ? t("login.btnCreate") : t("login.btnJoin")}
-          </button>
+          {info && <p role="status" className="text-green-400 text-sm">{info}</p>}
+          {!(mode === "reset" && !userId) && (
+            <button className="btn-primary w-full py-3 disabled:opacity-60" disabled={busy}>
+              {busy ? t("c.wait") : mode === "signin" ? t("login.signin") : mode === "create" ? t("login.btnCreate")
+                : mode === "join" ? t("login.btnJoin") : mode === "forgot" ? t("login.resetSend") : t("login.setPassword")}
+            </button>
+          )}
+          {(mode === "signin" || mode === "forgot" || mode === "reset") && (
+            <button type="button" className="block mx-auto text-xs text-pitch-400 underline"
+              onClick={() => { setMode(mode === "signin" || (mode === "reset" && !userId) ? "forgot" : "signin"); setError(""); setInfo(""); }}>
+              {mode === "signin" ? t("login.forgot") : mode === "reset" && !userId ? t("login.resetAgain") : t("login.backToSignin")}
+            </button>
+          )}
         </form>
 
         <p className="text-pitch-500 text-xs text-center mt-4">

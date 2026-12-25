@@ -1,6 +1,6 @@
 "use client";
-import useSWR from "swr";
-import { useMemo } from "react";
+import useSWR, { useSWRConfig } from "swr";
+import { useCallback, useMemo } from "react";
 import { listPlayers } from "@/lib/db/players";
 import { getMatch, listMatches } from "@/lib/db/matches";
 import { listTrainings } from "@/lib/db/trainings";
@@ -15,6 +15,18 @@ import type { EventKind } from "@/types";
 // Authenticated rows stay in the browser and are scoped by user in every SWR key.
 // Avoid refetching every dataset whenever a coach changes tabs or returns to the app.
 const opts = { revalidateOnFocus: false, dedupingInterval: 10_000 } as const;
+
+/**
+ * Marks cached lists as out of date (by the first part of their key: "matches", "season-stats" …)
+ * so the next screen that shows them loads fresh data instead of what it remembered.
+ */
+export function useInvalidate() {
+  const { mutate } = useSWRConfig();
+  return useCallback(
+    (...kinds: string[]) => mutate((key) => Array.isArray(key) && typeof key[0] === "string" && kinds.includes(key[0])),
+    [mutate],
+  );
+}
 
 export function usePlayers(teamId: string | undefined) {
   const { userId } = useAuth();

@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase/client";
-import { check, unwrap } from "./util";
+import { DbError, check, unwrap } from "./util";
 import type { Member, Role, Season, Team } from "@/types";
 import { isGameFormat } from "@/features/formats/config";
 
@@ -74,7 +74,15 @@ export async function createTeam(name: string, displayName: string): Promise<{ t
 }
 
 export async function joinTeam(code: string, displayName: string): Promise<string> {
-  return unwrap(await supabase().rpc("join_team", { p_code: code, p_display_name: displayName })) as string;
+  const teamId = unwrap(await supabase().rpc("join_team", { p_code: code, p_display_name: displayName })) as string | null;
+  // The database answers "no such code" with null (not an error) so that wrong guesses are counted.
+  if (!teamId) throw new DbError("invalid or expired code", "P0002");
+  return teamId;
+}
+
+/** Removes the club and everything it owns. Founder only; there is no undo. */
+export async function deleteTeam(teamId: string): Promise<void> {
+  check(await supabase().rpc("delete_team", { p_team: teamId }));
 }
 
 export async function startSeason(teamId: string, name: string): Promise<string> {
