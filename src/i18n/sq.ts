@@ -4,6 +4,7 @@ export const sq: Record<MessageKey, string> = {
   "nav.home": "Kryefaqja", "nav.matches": "Ndeshjet", "nav.squad": "Skuadra", "nav.training": "Stërvitjet",
   "nav.stats": "Statistikat", "nav.settings": "Cilësimet", "nav.opponents": "Kundërshtarët", "nav.main": "Navigimi kryesor", "nav.language": "Gjuha",
 
+  "c.more": "Më shumë veprime", "admin.post": "Publiko ftesën", "pub.filters": "Filtrat", "dash.openMatch": "Hap ndeshjen",
   "c.save": "Ruaj", "c.saving": "Duke ruajtur…", "c.cancel": "Anulo", "c.close": "Mbyll", "c.delete": "Fshi", "c.edit": "Ndrysho",
   "c.back": "Kthehu", "c.loading": "Duke u ngarkuar…", "c.wait": "Prisni pak…", "c.restore": "Rikthe",
   "c.copied": "U kopjua", "c.copyFail": "Nuk u kopjua. Zgjidheni dhe kopjojeni vetë.", "c.viewing": "po shihet", "c.current": "aktuale",
@@ -169,8 +170,8 @@ export const sq: Record<MessageKey, string> = {
 
   "md.kickoff": "Fillo ndeshjen", "md.noLineup": "Ende pa përbërje të ruajtur — prapë mund të regjistroni rezultatin dhe golat.",
   "md.lineupReady": "Përbërja është gati.", "md.cancelled": "Kjo ndeshje është anuluar.", "md.fullTime": "Fund i ndeshjes",
-  "md.ourGoal": "⚽ Goli ynë", "md.theirGoal": "⚽ Goli i {opponent}", "md.yellow": "🟨 E verdhë", "md.red": "🟥 E kuqe",
-  "md.sub": "🔁 Ndërrim", "md.ownGoal": "Autogol", "md.us": "Ne", "md.timeline": "Rrjedha", "md.confirmDeleteEvent": "Ta heq “{event}” nga rrjedha?", "md.nothing": "Ende asgjë e regjistruar.",
+  "md.ourGoal": "Goli ynë", "md.theirGoal": "Goli i {opponent}", "md.yellow": "E verdhë", "md.red": "E kuqe",
+  "md.sub": "Ndërrim", "md.ownGoal": "Autogol", "md.us": "Ne", "md.timeline": "Rrjedha", "md.confirmDeleteEvent": "Ta heq “{event}” nga rrjedha?", "md.nothing": "Ende asgjë e regjistruar.",
   "md.undo": "Zhbëj këtë ngjarje", "md.reopen": "Hap për korrigjim",
   "md.confirmReopen": "Ta hap ndeshjen për korrigjim? Statistikat e lojtarëve rindërtohen kur ta përfundoni përsëri.",
   "md.finishHelp": "Kontrolloni rezultatin final. Statistikat e lojtarëve ruhen nga ngjarjet që regjistruat.",

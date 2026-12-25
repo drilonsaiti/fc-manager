@@ -3,7 +3,7 @@ import { Activity, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Megaphone, Pencil, Trash2, XCircle } from "lucide-react";
+import { ArrowLeft, CalendarDays, MapPin, Megaphone, Pencil, RotateCcw, Trash2, Trophy, XCircle } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAvailability, useInvalidate, useMatch, usePlayers } from "@/hooks/data";
 import { deleteMatch, setMatchStatus, updateMatch } from "@/lib/db/matches";
@@ -13,13 +13,16 @@ import { MatchForm } from "@/components/forms/MatchForm";
 import { Modal } from "@/components/ui/Modal";
 import { PostModal } from "@/components/social/PostModal";
 import { PageLoader } from "@/components/ui/LoadingSpinner";
-import { shortDate } from "@/lib/utils/datetime";
+import { Badge } from "@/components/ui/Badge";
+import { Menu, type MenuItem } from "@/components/ui/Menu";
+import { ask } from "@/components/ui/Confirm";
+import { formatDay, formatTime } from "@/i18n/dates";
 import { cn } from "@/lib/utils/cn";
 import { useT, type MessageKey } from "@/i18n";
 import type { AvailabilityState } from "@/types";
 
 // Loaded on demand: the lineup builder, matchday and report are only needed once their tab is opened.
-const Loading = () => <div className="h-64 rounded-xl bg-white/[0.04] animate-pulse" aria-busy="true" />;
+const Loading = () => <div className="h-64 rounded-xl bg-panel animate-pulse" aria-busy="true" />;
 const LineupBuilder = dynamic(() => import("@/components/lineup/LineupBuilder").then((m) => m.LineupBuilder), { loading: Loading });
 const MatchdayPanel = dynamic(() => import("@/components/matchday/MatchdayPanel").then((m) => m.MatchdayPanel), { loading: Loading });
 const ReportView = dynamic(() => import("@/components/report/ReportView").then((m) => m.ReportView), { loading: Loading });
@@ -33,7 +36,7 @@ const TABS: { id: Tab; label: MessageKey }[] = [
 export default function MatchPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { t } = useT();
+  const { t, locale } = useT();
   const { team, teams, switchTeam, canManage } = useAuth();
   const { match, loading, mutate: mutateMatch } = useMatch(id);
   const invalidate = useInvalidate();
@@ -64,48 +67,64 @@ export default function MatchPage() {
   }, [lineupDirty]);
 
   if (loading || otherTeam) return <PageLoader />;
-  if (!match || !team || match.teamId !== team.id) return <p className="text-pitch-400">{t("m.notFound")} <Link className="underline" href="/matches">{t("m.backToMatches")}</Link></p>;
+  if (!match || !team || match.teamId !== team.id) return <p className="text-muted">{t("m.notFound")} <Link className="underline" href="/matches">{t("m.backToMatches")}</Link></p>;
 
   // Sensible default tab for where the match is in its life.
   const current: Tab = tab ?? (match.status === "scheduled" ? "availability" : match.status === "live" ? "matchday" : "report");
   const run = async (fn: () => Promise<void>) => { setError(""); try { await fn(); } catch (e) { setError(friendlyError(e)); } };
 
-  return (
-    <div className="space-y-5">
-      <Link href="/matches" className="inline-flex items-center gap-1.5 text-sm text-pitch-400 hover:text-white"><ArrowLeft className="w-4 h-4" />{t("m.backToMatches")}</Link>
+  const cancelled = match.status === "cancelled";
+  function openTab(id: Tab) {
+    setTab(id);
+    if (id === "lineup") setLineupOpened(true);
+  }
+  const menu: MenuItem[] = canManage && (match.status === "scheduled" || cancelled) ? [
+    { label: t("c.edit"), icon: Pencil, onSelect: () => setEditing(true) },
+    { label: cancelled ? t("m.reinstate") : t("m.cancelMatch"), icon: cancelled ? RotateCcw : XCircle,
+      onSelect: () => run(async () => { await setMatchStatus(match.id, cancelled ? "scheduled" : "cancelled"); await mutate(); }) },
+    { label: t("c.delete"), icon: Trash2, danger: true, onSelect: async () => {
+      if (!(await ask({ text: t("m.confirmDelete"), action: t("c.delete"), danger: true }))) return;
+      await run(async () => { await deleteMatch(match.id); await invalidate("matches", "season-stats"); router.replace("/matches"); });
+    } },
+  ] : [];
 
+  return (
+    <div className="space-y-6">
       <header>
-        <h1 className="font-display text-4xl tracking-wide">{match.isHome ? t("m.vs") : t("m.at")} {match.opponent}</h1>
-        <p className="text-sm text-pitch-400">{shortDate(match.kickoff)}{match.venue ? ` · ${match.venue}` : ""}</p>
-        {match.status === "cancelled" && <p className="text-sm text-red-400 mt-1">{t("m.cancelledNote")}</p>}
-        {canManage && match.status !== "cancelled" && (
-          <button className="btn-ghost flex items-center gap-1.5 mt-2 -ml-3" onClick={() => setPosting(true)}><Megaphone className="w-4 h-4" />{t("post.button")}</button>
-        )}
-        {canManage && match.status !== "live" && match.status !== "final" && (
-          <div className="flex gap-1 mt-1 -ml-3">
-            <button className="btn-ghost flex items-center gap-1.5" onClick={() => setEditing(true)}><Pencil className="w-4 h-4" />{t("c.edit")}</button>
-            <button className="btn-ghost flex items-center gap-1.5" onClick={() => run(async () => { await setMatchStatus(match.id, match.status === "cancelled" ? "scheduled" : "cancelled"); await mutate(); })}>
-              <XCircle className="w-4 h-4" />{match.status === "cancelled" ? t("m.reinstate") : t("m.cancelMatch")}
-            </button>
-            <button className="btn-ghost flex items-center gap-1.5 text-red-400" onClick={() => confirm(t("m.confirmDelete")) && run(async () => { await deleteMatch(match.id); await invalidate("matches", "season-stats"); router.replace("/matches"); })}>
-              <Trash2 className="w-4 h-4" />{t("c.delete")}
-            </button>
+        <Link href="/matches" className="inline-flex items-center gap-1.5 min-h-8 text-sm text-soft hover:text-chalk"><ArrowLeft className="w-4 h-4" aria-hidden />{t("m.backToMatches")}</Link>
+        <div className="mt-2 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+          <div className="min-w-0">
+            <h1 className="title text-4xl lg:text-5xl [overflow-wrap:anywhere]">{match.opponent}</h1>
+            <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-soft">
+              <li className="flex items-center gap-1.5"><CalendarDays className="w-4 h-4 text-muted" aria-hidden />{formatDay(match.kickoff, locale)}, <span className="text-chalk font-semibold">{formatTime(match.kickoff)}</span></li>
+              <li className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-muted shrink-0" aria-hidden />{[match.isHome ? t("f.home") : t("f.away"), match.venue].filter(Boolean).join(", ")}</li>
+              <li className="flex items-center gap-1.5"><Trophy className="w-4 h-4 text-muted" aria-hidden />{t(`comp.${match.competition}` as MessageKey)}</li>
+              {cancelled && <li><Badge variant="no">{t("m.cancelledNote")}</Badge></li>}
+            </ul>
           </div>
-        )}
-        {error && <p role="alert" className="text-red-400 text-sm mt-2">{error}</p>}
+          {canManage && (
+            <div className="flex items-center gap-2">
+              {!cancelled && <button className="btn-secondary" onClick={() => setPosting(true)}><Megaphone className="w-4 h-4" aria-hidden />{t("post.button")}</button>}
+              <Menu label={t("c.more")} items={menu} />
+            </div>
+          )}
+        </div>
+        {error && <p role="alert" className="text-no text-sm mt-3">{error}</p>}
       </header>
 
-      <div role="tablist" className="grid grid-cols-4 gap-1 p-1 surface-2">
+      {/* Tabs scroll sideways when a language needs more room than the phone has. */}
+      <div role="tablist" className="flex gap-1 -mx-4 px-4 md:mx-0 md:px-0 overflow-x-auto no-scrollbar border-b border-line">
         {TABS.map((tb) => (
-          <button key={tb.id} role="tab" aria-selected={current === tb.id} onClick={() => { setTab(tb.id); if (tb.id === "lineup") setLineupOpened(true); }}
-            className={cn("py-2 rounded-lg text-xs font-medium transition-colors", current === tb.id ? "bg-white text-black" : "text-pitch-400 hover:text-white")}>
+          <button key={tb.id} role="tab" aria-selected={current === tb.id} onClick={() => openTab(tb.id)}
+            className={cn("relative shrink-0 max-md:flex-1 px-1.5 md:px-4 h-11 text-sm font-semibold whitespace-nowrap transition-colors", current === tb.id ? "text-chalk" : "text-muted hover:text-chalk")}>
             {t(tb.label)}
+            {current === tb.id && <span className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-card" aria-hidden />}
           </button>
         ))}
       </div>
 
       {current === "availability" && (
-        <AvailabilityPanel kind="match" eventId={match.id} title={`${t("m.vs")} ${match.opponent}`} startsAt={match.kickoff} place={match.venue}
+        <AvailabilityPanel wide kind="match" eventId={match.id} title={`${t("m.vs")} ${match.opponent}`} startsAt={match.kickoff} place={match.venue}
           shareToken={match.shareToken} responsesOpen={match.responsesOpen} locked={match.status !== "scheduled"} players={players} onOpenChange={() => mutate()} />
       )}
       {(current === "lineup" || lineupOpened) && (

@@ -2,6 +2,7 @@ import { en, type MessageKey } from "./en";
 
 const translations: Partial<Record<MessageKey, string>> = {
   "nav.home": "Ana sayfa", "nav.matches": "Maçlar", "nav.squad": "Kadro", "nav.training": "Antrenman", "nav.stats": "İstatistikler", "nav.settings": "Ayarlar", "nav.opponents": "Rakipler", "nav.main": "Ana gezinme", "nav.language": "Dil",
+  "c.more": "Diğer işlemler", "admin.post": "Rakip ilanı ver", "pub.filters": "Filtreler", "dash.openMatch": "Maçı aç",
   "c.save": "Kaydet", "c.saving": "Kaydediliyor…", "c.cancel": "İptal", "c.close": "Kapat", "c.delete": "Sil", "c.edit": "Düzenle", "c.back": "Geri", "c.loading": "Yükleniyor…", "c.wait": "Lütfen bekleyin…", "c.restore": "Geri yükle", "c.copied": "Kopyalandı", "c.current": "geçerli", "c.optional": "(isteğe bağlı)", "c.live": "CANLI", "c.cancelled": "İptal edildi",
   "login.tagline": "Kadro, diziliş ve müsaitlik birkaç dakikada.", "login.signin": "Giriş yap", "login.newClub": "Yeni kulüp", "login.join": "Kodla katıl", "login.name": "Adınız", "login.club": "Kulüp adı", "login.code": "Davet kodu", "login.email": "E-posta", "login.password": "Şifre", "login.passwordNew": "Şifre (en az 8 karakter)", "login.btnCreate": "Kulüp oluştur", "login.btnJoin": "Kulübe katıl",
   "lp.nav.features": "Özellikler", "lp.nav.how": "Nasıl çalışır", "lp.nav.teams": "Takım bul", "lp.signin": "Giriş yap", "lp.open": "Uygulamayı aç", "lp.start": "Kulübünü oluştur",

@@ -1,17 +1,18 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Field } from "@/components/ui/Field";
 import { POSITIONS } from "@/constants/positions";
 import type { PlayerInput } from "@/lib/db/players";
 import { friendlyError } from "@/lib/db/util";
 import { trDyn, useT } from "@/i18n";
-import { cn } from "@/lib/utils/cn";
 import type { Player } from "@/types";
 
-export function PlayerForm({ initial, onSubmit, onCancel }: {
+export function PlayerForm({ initial, onSubmit, onCancel, children }: {
   initial?: Player;
   onSubmit: (input: PlayerInput) => Promise<void>;
   onCancel: () => void;
+  /** Other things that can be done with this player, above Cancel / Save. */
+  children?: ReactNode;
 }) {
   const { t } = useT();
   const [name, setName] = useState(initial?.name ?? "");
@@ -50,27 +51,27 @@ export function PlayerForm({ initial, onSubmit, onCancel }: {
         </Field>
       </div>
       <fieldset>
-        <legend className="text-sm text-pitch-300 mb-1.5">{t("pf.also")}</legend>
+        <legend className="text-[13px] font-medium text-soft mb-1.5">{t("pf.also")}</legend>
         <div className="flex flex-wrap gap-1.5">
           {POSITIONS.filter((p) => p !== position).map((p) => {
             const on = also.includes(p);
             return (
               <button type="button" key={p} aria-pressed={on}
                 onClick={() => setAlso((list) => (on ? list.filter((x) => x !== p) : [...list, p]))}
-                className={cn("px-3 py-2 rounded-full text-xs border transition-colors active:scale-95",
-                  on ? "bg-white text-black border-white font-medium" : "border-white/15 text-pitch-300 hover:text-white")}>
+                className="chip !text-[13px]">
                 {trDyn(`pos.${p}`, p)}
               </button>
             );
           })}
         </div>
-        <p className="text-xs text-pitch-500 mt-1.5">{t("pf.alsoHelp")}</p>
+        <p className="text-xs text-muted mt-1.5">{t("pf.alsoHelp")}</p>
       </fieldset>
       <Field label={t("pf.phone")} hint={t("pf.phoneHint")}><input className="input-field" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
-      {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
-      <div className="flex gap-2 justify-end">
+      {children}
+      {error && <p role="alert" className="text-no text-sm">{error}</p>}
+      <div className="modal-actions">
         <button type="button" className="btn-ghost" onClick={onCancel}>{t("c.cancel")}</button>
-        <button className="btn-primary disabled:opacity-60" disabled={busy}>{busy ? t("c.saving") : t("c.save")}</button>
+        <button className="btn-primary" disabled={busy}>{busy ? t("c.saving") : t("c.save")}</button>
       </div>
     </form>
   );

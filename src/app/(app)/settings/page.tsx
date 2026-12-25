@@ -11,10 +11,14 @@ import { exportTeam } from "@/lib/db/backup";
 import { resetPlayerCodes } from "@/lib/db/players";
 import { useInvalidate } from "@/hooks/data";
 import { cn } from "@/lib/utils/cn";
-import { noticeProps, useNotice } from "@/hooks/useNotice";
+import { useNotice } from "@/hooks/useNotice";
 import { copyText } from "@/lib/utils/clipboard";
 import { Badge } from "@/components/ui/Badge";
+import { ask } from "@/components/ui/Confirm";
 import { Field } from "@/components/ui/Field";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { SettingsSection } from "@/components/ui/Section";
+import { Toast } from "@/components/ui/Toast";
 import { LangSwitch } from "@/components/ui/LangSwitch";
 import { useT } from "@/i18n";
 import type { Role, Team } from "@/types";
@@ -88,165 +92,158 @@ export default function SettingsPage() {
   async function newSeason(e: FormEvent) {
     e.preventDefault();
     if (!team || !seasonName.trim()) return;
-    if (!confirm(t("s.confirmSeason", { name: seasonName.trim() }))) return;
+    if (!(await ask({ text: t("s.confirmSeason", { name: seasonName.trim() }), action: t("s.start") }))) return;
     await run(async () => { const id = await startSeason(team.id, seasonName.trim()); await reload(); setSeasonId(id); setSeasonName(""); }, t("s.seasonStarted"));
   }
 
   return (
-    <div className="space-y-8">
-      <h1 className="font-display text-3xl tracking-wide">{t("s.title")}</h1>
-      <p role={noticeProps(notice).role} className={cn("text-sm min-h-5 sticky top-14 md:top-2 z-20", notice && "bg-pitch-950/95 border border-white/10 rounded-lg px-3 py-2", noticeProps(notice).className)}>{notice?.text}</p>
+    <div className="max-w-5xl">
+      <Toast notice={notice} />
+      <PageHeader title={t("s.title")} />
 
-      <section className="space-y-2">
-        <h2 className="text-xs uppercase tracking-widest text-pitch-500">{t("s.account")}</h2>
-        <div className="surface p-4 flex items-center gap-3">
-          <div className="flex-1 min-w-0"><p className="font-medium truncate">{member.displayName}</p><p className="text-xs text-pitch-500 truncate">{email}</p></div>
-          <Badge variant={member.role}>{t(`role.${member.role}`)}</Badge>
-        </div>
-        <div className="flex items-center justify-between">
-          <button className="btn-ghost flex items-center gap-2" onClick={async () => { await signOut(); router.replace("/login"); }}><LogOut className="w-4 h-4" />{t("s.signOut")}</button>
-          <LangSwitch />
-        </div>
-        <Link href="/login?mode=reset" className="btn-ghost inline-flex items-center gap-2"><KeyRound className="w-4 h-4" />{t("s.changePassword")}</Link>
-      </section>
-
-      {isOwner && PUBLIC_DISCOVERY_ENABLED && <PublicProfileSettings key={team.id} team={team} reload={reload} />}
-
-      {isOwner && (
-        <section className="space-y-2">
-          <h2 className="text-xs uppercase tracking-widest text-pitch-500">{t("s.clubName")}</h2>
-          <form onSubmit={rename} className="flex gap-2">
-            <input className="input-field" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
-            <button className="btn-primary">{t("c.save")}</button>
-          </form>
-        </section>
-      )}
-
-      {isOwner && (
-        <section className="space-y-2">
-          <h2 className="text-xs uppercase tracking-widest text-pitch-500">{t("s.links")}</h2>
-          <label className="surface p-4 flex items-start gap-3 cursor-pointer">
-            <input type="checkbox" className="mt-1 w-5 h-5 accent-white shrink-0" checked={team.strictLinks}
-              onChange={(e) => run(async () => { await setStrictLinks(team.id, e.target.checked); await reload(); }, t("s.saved"))} />
-            <span>
-              <span className="block text-sm font-medium">{t("s.strict")}</span>
-              <span className="block text-xs text-pitch-400 mt-0.5">{t("s.strictHelp")}</span>
-            </span>
-          </label>
-        </section>
-      )}
-
-      <section className="space-y-2">
-        <h2 className="text-xs uppercase tracking-widest text-pitch-500">{t("s.seasons")}</h2>
-        <div className="surface divide-y divide-white/5">
-          {seasons.map((s) => (
-            <button key={s.id} onClick={() => setSeasonId(s.id)} className="w-full flex items-center justify-between px-4 py-3 text-sm text-left">
-              <span>{s.name}</span>
-              <span className="flex gap-2">{s.isActive && <Badge variant="yes">{t("c.current")}</Badge>}{season?.id === s.id && <Badge>{t("c.viewing")}</Badge>}</span>
-            </button>
-          ))}
-        </div>
-        {isOwner && (
-          <form onSubmit={newSeason} className="flex gap-2">
-            <input className="input-field" placeholder={t("s.newSeasonPh")} value={seasonName} onChange={(e) => setSeasonName(e.target.value)} maxLength={40} />
-            <button className="btn-primary whitespace-nowrap">{t("s.start")}</button>
-          </form>
-        )}
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-xs uppercase tracking-widest text-pitch-500">{t("s.staff")}</h2>
-        <ul className="surface divide-y divide-white/5">
-          {members.map((m) => (
-            <li key={m.userId} className="flex items-center gap-3 px-4 py-3 text-sm">
-              <span className="flex-1 truncate">{m.displayName}</span>
-              {canEditMember(m.userId) ? (
-                <select aria-label={t("s.changeRole", { name: m.displayName })} value={m.role}
-                  onChange={(e) => run(async () => { await setMemberRole(team.id, m.userId, e.target.value as Role); await refresh(); }, t("s.saved"))}
-                  className="bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-pitch-200">
-                  {(["owner", "coach", "staff"] as const).map((r) => <option key={r} value={r} className="bg-pitch-900">{t(`role.${r}`)}</option>)}
-                </select>
-              ) : <Badge variant={m.role}>{t(`role.${m.role}`)}</Badge>}
-              {canEditMember(m.userId) && (
-                <button aria-label={t("s.removeAria", { name: m.displayName })} className="p-1.5 text-pitch-500 hover:text-red-400"
-                  onClick={() => confirm(t("s.confirmRemove", { name: m.displayName })) && run(async () => { await removeMember(team.id, m.userId); await refresh(); })}><Trash2 className="w-4 h-4" /></button>
-              )}
-            </li>
-          ))}
-        </ul>
-        {isOwner && (
-          <>
-            <div className="surface p-3 space-y-3">
-              <fieldset>
-                <legend className="text-xs text-pitch-400 mb-2">{t("s.inviteAs")}</legend>
-                <div className="grid grid-cols-3 gap-1 p-1 surface-2" role="radiogroup">
-                  {(["owner", "coach", "staff"] as const).map((r) => (
-                    <button key={r} type="button" role="radio" aria-checked={inviteRole === r} onClick={() => setInviteRole(r)}
-                      className={"py-2 rounded-lg text-xs font-medium transition-colors " + (inviteRole === r ? "bg-white text-black" : "text-pitch-400 hover:text-white")}>
-                      {t(`role.${r}`)}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-xs text-pitch-500 mt-2">{t(`s.roleHelp.${inviteRole}` as "s.roleHelp.owner")}</p>
-              </fieldset>
-              <button className="btn-primary w-full py-2.5"
-                onClick={() => run(async () => { if (!userId) return; await createInvite(team.id, inviteRole, userId); await refresh(); })}>
-                {t("s.createInvite", { role: t(`role.${inviteRole}`) })}
-              </button>
-            </div>
-            {invites.map((i) => (
-              <div key={i.code} className="surface p-3 flex items-center gap-3 text-sm">
-                <code className="flex-1 font-mono tracking-wider">{i.code}</code>
-                <Badge variant={i.role}>{t(`role.${i.role}`)}</Badge>
-                <button aria-label={t("s.copyInviteLink")} className="p-1.5 text-pitch-400 hover:text-white" onClick={async () => {
-                  const url = new URL("/login", window.location.origin);
-                  url.searchParams.set("mode", "join");
-                  url.hash = `invite=${i.code}`; // after "#": never sent to a server, so never in a log
-                  if (await copyText(url.toString())) ok(t("s.inviteLinkCopied")); else fail(t("c.copyFail"));
-                }}><Copy className="w-4 h-4" /></button>
-                <button aria-label={t("s.deleteInvite")} className="p-1.5 text-pitch-500 hover:text-red-400" onClick={() => run(async () => { await deleteInvite(i.code); await refresh(); })}><Trash2 className="w-4 h-4" /></button>
-              </div>
-            ))}
-            {invites.length > 0 && <p className="text-xs text-pitch-500">{t("s.inviteHelp")}</p>}
-          </>
-        )}
-      </section>
-
-      {isOwner && (
-        <section className="space-y-2">
-          <h2 className="text-xs uppercase tracking-widest text-pitch-500">{t("s.data")}</h2>
-          <div className="surface p-4 space-y-3">
-            <p className="text-xs text-pitch-400">{t("s.backupHelp")}</p>
-            <button className="btn-primary flex items-center gap-2 disabled:opacity-60" disabled={working} onClick={downloadBackup}>
-              <Download className="w-4 h-4" />{working ? t("c.wait") : t("s.backup")}
-            </button>
-            <p className="text-xs text-pitch-400 pt-3 border-t border-white/5">{t("s.newLinksHelp")}</p>
-            <button className="btn-ghost flex items-center gap-2 border border-white/10" disabled={working}
-              onClick={() => confirm(t("s.confirmNewLinks")) && run(async () => { await resetPlayerCodes(team.id); await invalidate("players"); }, t("s.newLinksDone"))}>
-              <KeyRound className="w-4 h-4" />{t("s.newLinks")}
-            </button>
+      <div className="mt-8">
+        <SettingsSection title={t("s.account")}>
+          <div className="surface p-4 flex items-center gap-3">
+            <div className="flex-1 min-w-0"><p className="font-semibold truncate">{member.displayName}</p><p className="text-sm text-soft truncate">{email}</p></div>
+            <Badge variant={member.role}>{t(`role.${member.role}`)}</Badge>
           </div>
-        </section>
-      )}
+          <div className="flex flex-wrap gap-2">
+            <LangSwitch />
+            <Link href="/login?mode=reset" className="btn-secondary"><KeyRound className="w-4 h-4" aria-hidden />{t("s.changePassword")}</Link>
+            <button className="btn-secondary" onClick={async () => { await signOut(); router.replace("/login"); }}><LogOut className="w-4 h-4" aria-hidden />{t("s.signOut")}</button>
+          </div>
+        </SettingsSection>
 
-      {isFounder && (
-        <section className="space-y-2">
-          <h2 className="text-xs uppercase tracking-widest text-red-400">{t("s.danger")}</h2>
-          <form onSubmit={removeClub} className="surface border border-red-500/30 p-4 space-y-3">
-            <p className="text-xs text-pitch-300">{t("s.deleteHelp", { name: team.name })}</p>
-            <Field label={t("s.deleteType")}>
-              <input className="input-field" value={deleteName} onChange={(e) => setDeleteName(e.target.value)} autoComplete="off" spellCheck={false} placeholder={team.name} />
-            </Field>
-            <button className="rounded-lg px-4 py-2 text-sm font-medium bg-red-500 text-white disabled:opacity-40"
-              disabled={working || deleteName.trim() !== team.name.trim()}>{t("s.deleteBtn")}</button>
-          </form>
-        </section>
-      )}
+        {isOwner && (
+          <SettingsSection title={t("s.clubName")}>
+            <form onSubmit={rename} className="flex gap-2">
+              <input className="input-field" aria-label={t("s.clubName")} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+              <button className="btn-secondary shrink-0" disabled={!name.trim() || name.trim() === team.name}>{t("c.save")}</button>
+            </form>
+          </SettingsSection>
+        )}
+
+        {isOwner && PUBLIC_DISCOVERY_ENABLED && <PublicProfileSettings key={team.id} team={team} reload={reload} ok={ok} fail={fail} />}
+
+        {isOwner && (
+          <SettingsSection title={t("s.links")}>
+            <label className="surface p-4 flex items-start gap-3 cursor-pointer">
+              <input type="checkbox" className="check mt-0.5" checked={team.strictLinks}
+                onChange={(e) => run(async () => { await setStrictLinks(team.id, e.target.checked); await reload(); }, t("s.saved"))} />
+              <span>
+                <span className="block text-[15px] font-semibold">{t("s.strict")}</span>
+                <span className="block text-sm text-soft mt-1">{t("s.strictHelp")}</span>
+              </span>
+            </label>
+          </SettingsSection>
+        )}
+
+        <SettingsSection title={t("s.seasons")}>
+          <div className="surface divide-y divide-line overflow-hidden">
+            {seasons.map((s) => (
+              <button key={s.id} onClick={() => setSeasonId(s.id)} aria-pressed={season?.id === s.id} className="w-full flex items-center justify-between gap-3 px-4 min-h-12 text-[15px] text-left hover:bg-chalk/[.04]">
+                <span className={cn(season?.id === s.id && "font-semibold")}>{s.name}</span>
+                <span className="flex gap-2">{s.isActive && <Badge variant="yes">{t("c.current")}</Badge>}{season?.id === s.id && <Badge>{t("c.viewing")}</Badge>}</span>
+              </button>
+            ))}
+          </div>
+          {isOwner && (
+            <form onSubmit={newSeason} className="flex gap-2">
+              <input className="input-field" aria-label={t("s.newSeasonPh")} placeholder={t("s.newSeasonPh")} value={seasonName} onChange={(e) => setSeasonName(e.target.value)} maxLength={40} />
+              <button className="btn-secondary shrink-0" disabled={!seasonName.trim()}>{t("s.start")}</button>
+            </form>
+          )}
+        </SettingsSection>
+
+        <SettingsSection title={t("s.staff")}>
+          <ul className="surface divide-y divide-line">
+            {members.map((m) => (
+              <li key={m.userId} className="flex items-center gap-2 pl-4 pr-2 min-h-14 py-1.5 text-[15px]">
+                <span className="flex-1 min-w-0 truncate">{m.displayName}</span>
+                {canEditMember(m.userId) ? (
+                  <select aria-label={t("s.changeRole", { name: m.displayName })} value={m.role}
+                    onChange={(e) => run(async () => { await setMemberRole(team.id, m.userId, e.target.value as Role); await refresh(); }, t("s.saved"))}
+                    className="input-field !w-auto !min-h-10 !py-1.5">
+                    {(["owner", "coach", "staff"] as const).map((r) => <option key={r} value={r} className="bg-panel">{t(`role.${r}`)}</option>)}
+                  </select>
+                ) : <span className="pr-2"><Badge variant={m.role}>{t(`role.${m.role}`)}</Badge></span>}
+                {canEditMember(m.userId) && (
+                  <button aria-label={t("s.removeAria", { name: m.displayName })} className="btn-icon hover:!text-no"
+                    onClick={async () => { if (await ask({ text: t("s.confirmRemove", { name: m.displayName }), action: t("l.remove"), danger: true })) await run(async () => { await removeMember(team.id, m.userId); await refresh(); }); }}><Trash2 className="w-4 h-4" aria-hidden /></button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {isOwner && (
+            <>
+              <div className="surface p-4 space-y-3">
+                <fieldset>
+                  <legend className="text-sm font-medium text-soft mb-2">{t("s.inviteAs")}</legend>
+                  <div className="seg grid-cols-3" role="radiogroup">
+                    {(["owner", "coach", "staff"] as const).map((r) => (
+                      <button key={r} type="button" role="radio" aria-checked={inviteRole === r} onClick={() => setInviteRole(r)}>{t(`role.${r}`)}</button>
+                    ))}
+                  </div>
+                  <p className="text-[13px] text-soft mt-2.5">{t(`s.roleHelp.${inviteRole}` as "s.roleHelp.owner")}</p>
+                </fieldset>
+                <button className="btn-primary w-full sm:w-auto"
+                  onClick={() => run(async () => { if (!userId) return; await createInvite(team.id, inviteRole, userId); await refresh(); })}>
+                  {t("s.createInvite", { role: t(`role.${inviteRole}`) })}
+                </button>
+              </div>
+              {invites.length > 0 && <ul className="surface divide-y divide-line">{invites.map((i) => (
+                <li key={i.code} className="pl-4 pr-1.5 min-h-14 py-1.5 flex items-center gap-1.5 text-sm">
+                  <code className="flex-1 min-w-0 tracking-wide [overflow-wrap:anywhere] text-soft">{i.code}</code>
+                  <Badge variant={i.role}>{t(`role.${i.role}`)}</Badge>
+                  <button aria-label={t("s.copyInviteLink")} title={t("s.copyInviteLink")} className="btn-icon" onClick={async () => {
+                    const url = new URL("/login", window.location.origin);
+                    url.searchParams.set("mode", "join");
+                    url.hash = `invite=${i.code}`; // after "#": never sent to a server, so never in a log
+                    if (await copyText(url.toString())) ok(t("s.inviteLinkCopied")); else fail(t("c.copyFail"));
+                  }}><Copy className="w-4 h-4" aria-hidden /></button>
+                  <button aria-label={t("s.deleteInvite")} title={t("s.deleteInvite")} className="btn-icon hover:!text-no" onClick={() => run(async () => { await deleteInvite(i.code); await refresh(); })}><Trash2 className="w-4 h-4" aria-hidden /></button>
+                </li>
+              ))}</ul>}
+              {invites.length > 0 && <p className="text-[13px] text-muted">{t("s.inviteHelp")}</p>}
+            </>
+          )}
+        </SettingsSection>
+
+        {isOwner && (
+          <SettingsSection title={t("s.data")}>
+            <div className="surface divide-y divide-line">
+              <div className="p-4 space-y-3">
+                <p className="text-sm text-soft">{t("s.backupHelp")}</p>
+                <button className="btn-secondary" disabled={working} onClick={downloadBackup}><Download className="w-4 h-4" aria-hidden />{working ? t("c.wait") : t("s.backup")}</button>
+              </div>
+              <div className="p-4 space-y-3">
+                <p className="text-sm text-soft">{t("s.newLinksHelp")}</p>
+                <button className="btn-secondary" disabled={working}
+                  onClick={async () => { if (await ask({ text: t("s.confirmNewLinks"), action: t("s.newLinks") })) await run(async () => { await resetPlayerCodes(team.id); await invalidate("players"); }, t("s.newLinksDone")); }}>
+                  <KeyRound className="w-4 h-4" aria-hidden />{t("s.newLinks")}
+                </button>
+              </div>
+            </div>
+          </SettingsSection>
+        )}
+
+        {isFounder && (
+          <SettingsSection title={t("s.danger")} danger>
+            <form onSubmit={removeClub} className="surface !border-no/35 p-4 space-y-4">
+              <p className="text-sm text-soft">{t("s.deleteHelp", { name: team.name })}</p>
+              <Field label={t("s.deleteType")}>
+                <input className="input-field" value={deleteName} onChange={(e) => setDeleteName(e.target.value)} autoComplete="off" spellCheck={false} placeholder={team.name} />
+              </Field>
+              <button className="btn bg-no text-ink" disabled={working || deleteName.trim() !== team.name.trim()}>{t("s.deleteBtn")}</button>
+            </form>
+          </SettingsSection>
+        )}
+      </div>
     </div>
   );
 }
 
-function PublicProfileSettings({ team, reload }: { team: Team; reload: () => Promise<void> }) {
+function PublicProfileSettings({ team, reload, ok, fail }: { team: Team; reload: () => Promise<void>; ok: (text: string) => void; fail: (text: string) => void }) {
   const { t } = useT();
   const [profile, setProfile] = useState<ProfileDraft>(() => ({
     isPublic: team.isPublic, slug: team.slug ?? "", defaultFormat: team.defaultFormat,
@@ -254,37 +251,36 @@ function PublicProfileSettings({ team, reload }: { team: Team; reload: () => Pro
     contactPreference: team.contactPreference, publicSchedule: team.publicSchedule,
     publicRosterCount: team.publicRosterCount, publicContact: team.publicContact,
   }));
-  const [message, setMessage] = useState("");
   const imageUrlInvalid = !!profile.logoUrl.trim() && !safeImageUrl(profile.logoUrl);
   async function save(e: FormEvent) {
     e.preventDefault();
     const slug = profile.slug.trim().toLowerCase();
-    if (profile.isPublic && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) { setMessage(t("err.invalid")); return; }
+    if (profile.isPublic && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) { fail(t("err.invalid")); return; }
     const logoUrl = safeImageUrl(profile.logoUrl);
-    if (profile.logoUrl.trim() && !logoUrl) { setMessage(t("s.logoUrlInvalid")); return; }
+    if (profile.logoUrl.trim() && !logoUrl) { fail(t("s.logoUrlInvalid")); return; }
     const formats = profile.formats.includes(profile.defaultFormat) ? profile.formats : [...profile.formats, profile.defaultFormat];
     try {
       await updatePublicProfile(team.id, { ...profile, slug: slug || null, formats, logoUrl });
-      await reload(); setMessage(t("s.saved"));
-    } catch (e) { setMessage(friendlyError(e)); }
+      await reload(); ok(t("s.saved"));
+    } catch (e) { fail(friendlyError(e)); }
   }
-  return <details className="surface group">
-    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 [&::-webkit-details-marker]:hidden">
-      <span><span className="block text-xs uppercase tracking-widest text-pitch-400">{t("s.publicProfile")}</span>
-        <span className="mt-1 block text-sm text-pitch-300">{team.isPublic ? t("s.makePublic") : t("s.profileHelp")}</span></span>
-      <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-pitch-400 transition-transform duration-200 group-open:rotate-180" />
+  return <SettingsSection title={t("s.publicProfile")} help={t("s.profileHelp")}><details className="surface group">
+    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 min-h-14 [&::-webkit-details-marker]:hidden">
+      <span className="flex items-center gap-2.5 min-w-0"><span className={cn("w-2 h-2 rounded-full shrink-0", team.isPublic ? "bg-yes" : "bg-muted")} aria-hidden />
+        <span className="truncate text-[15px]">{team.isPublic && team.slug ? `/teams/${team.slug}` : t("s.makePublic")}</span></span>
+      <span className="flex items-center gap-2 text-sm text-soft">{t("c.edit")}<ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180" /></span>
     </summary>
-    <form onSubmit={save} className="border-t border-white/10 p-4 space-y-3">
-      <label className="flex gap-3 items-start text-sm"><input type="checkbox" className="mt-1 w-5 h-5 accent-white" checked={profile.isPublic}
+    <form onSubmit={save} className="border-t border-line p-4 space-y-5">
+      <label className="flex gap-3 items-start text-sm"><input type="checkbox" className="check mt-0.5" checked={profile.isPublic}
         onChange={(e) => setProfile({ ...profile, isPublic: e.target.checked })} />
-        <span><span className="font-medium">{t("s.makePublic")}</span><span className="block text-xs text-pitch-400 mt-1">{t("s.profileHelp")}</span></span>
+        <span><span className="font-semibold text-[15px]">{t("s.makePublic")}</span></span>
       </label>
-      <div className="grid sm:grid-cols-2 gap-3">
+      <div className="grid sm:grid-cols-2 gap-4">
         <Field label={t("s.profileSlug")}><input className="input-field" value={profile.slug} onChange={(e) => setProfile({ ...profile, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-") })} maxLength={80} placeholder="your-team" /></Field>
         <Field label={t("s.city")}><input className="input-field" value={profile.city} onChange={(e) => setProfile({ ...profile, city: e.target.value })} maxLength={100} /></Field>
         <Field label={t("s.logoUrl")}><input className="input-field" type="url" value={profile.logoUrl} onChange={(e) => setProfile({ ...profile, logoUrl: e.target.value })} maxLength={500} autoComplete="url" aria-describedby="logo-url-help" />
-          <span id="logo-url-help" className="mt-1 block text-xs text-pitch-500">{t("s.logoUrlHelp")}</span>
-          {imageUrlInvalid && <span role="alert" className="mt-1 block text-xs text-red-400">{t("s.logoUrlInvalid")}</span>}</Field>
+          <span id="logo-url-help" className="mt-1 block text-xs text-muted">{t("s.logoUrlHelp")}</span>
+          {imageUrlInvalid && <span role="alert" className="mt-1 block text-xs text-no">{t("s.logoUrlInvalid")}</span>}</Field>
         <Field label={t("s.level")}><select className="input-field" value={profile.level} onChange={(e) => setProfile({ ...profile, level: e.target.value })}>
           {(["any", "beginner", "recreational", "intermediate", "competitive", "elite"] as const).map((x) => <option key={x} value={x}>{t(`level.${x}` as "level.any")}</option>)}
         </select></Field>
@@ -295,19 +291,17 @@ function PublicProfileSettings({ team, reload }: { team: Team; reload: () => Pro
           <option value="in_app">{t("s.contact.in_app")}</option><option value="email">{t("s.contact.email")}</option><option value="phone">{t("s.contact.phone")}</option>
         </select></Field>
       </div>
-      <fieldset><legend className="text-xs text-pitch-400 mb-2">{t("pub.formats")}</legend><div className="flex flex-wrap gap-2">
-        {FORMAT_KEYS.map((x) => <label key={x} className="surface-2 rounded-lg px-2.5 py-2 text-xs flex items-center gap-2"><input type="checkbox" checked={profile.formats.includes(x)}
+      <fieldset><legend className="text-[13px] font-medium text-soft mb-2">{t("pub.formats")}</legend><div className="flex flex-wrap gap-2">
+        {FORMAT_KEYS.map((x) => <label key={x} className="surface-2 px-3 min-h-11 text-sm flex items-center gap-2 cursor-pointer"><input type="checkbox" className="check" checked={profile.formats.includes(x)}
           onChange={(e) => setProfile({ ...profile, formats: e.target.checked ? [...profile.formats, x] : profile.formats.filter((f) => f !== x) })} />{t(`fmt.${x}` as "fmt.11v11")}</label>)}
       </div></fieldset>
       <Field label={t("s.bio")}><textarea className="input-field" rows={3} value={profile.bio} onChange={(e) => setProfile({ ...profile, bio: e.target.value })} maxLength={500} /></Field>
-      <div className="space-y-2">
+      <div>
         {([["publicSchedule", "s.publicSchedule"], ["publicRosterCount", "s.publicRoster"], ["publicContact", "s.publicContact"]] as const).map(([key, label]) => (
-          <label key={key} className="flex gap-2 items-center text-sm text-pitch-200"><input type="checkbox" checked={profile[key]} onChange={(e) => setProfile({ ...profile, [key]: e.target.checked })} />{t(label)}</label>
+          <label key={key} className="flex gap-3 items-center min-h-10 text-sm cursor-pointer"><input type="checkbox" className="check" checked={profile[key]} onChange={(e) => setProfile({ ...profile, [key]: e.target.checked })} />{t(label)}</label>
         ))}
       </div>
       <button className="btn-primary">{t("c.save")}</button>
-      {message && <p role="status" className="text-xs text-pitch-300">{message}</p>}
-      {profile.isPublic && profile.slug && <p className="text-xs text-pitch-500">/teams/{profile.slug}</p>}
     </form>
-  </details>;
+  </details></SettingsSection>;
 }

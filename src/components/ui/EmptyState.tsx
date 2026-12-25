@@ -4,13 +4,11 @@ export function EmptyState({ icon: Icon, title, description, action }: {
   icon: LucideIcon; title: string; description?: string; action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-      <div className="w-14 h-14 rounded-2xl bg-pitch-800 flex items-center justify-center mb-4">
-        <Icon className="w-7 h-7 text-pitch-500" />
-      </div>
-      <h3 className="text-white font-medium mb-1">{title}</h3>
-      {description && <p className="text-pitch-500 text-sm max-w-xs">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
+    <div className="surface flex flex-col items-center px-5 py-12 text-center">
+      <Icon className="w-9 h-9 text-muted mb-4" strokeWidth={1.5} aria-hidden />
+      <h3 className="font-semibold text-lg">{title}</h3>
+      {description && <p className="mt-1 text-soft text-sm max-w-sm">{description}</p>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }

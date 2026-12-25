@@ -60,3 +60,9 @@ export const formatTime = (d: Date): string => `${pad(d.getHours())}:${pad(d.get
 
 /** Numeric date for compact lists: 06.10.2026. */
 export const formatNumericDate = (d: Date): string => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+
+/** The pieces of a date for a calendar leaf: "Sun", 27, "Dec". */
+export function dayParts(d: Date, locale: string): { weekday: string; day: number; month: string } {
+  const l = langOf(locale);
+  return { weekday: DAYS_SHORT[l][d.getDay()], day: d.getDate(), month: MONTHS_SHORT[l][d.getMonth()] };
+}

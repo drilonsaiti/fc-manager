@@ -2,6 +2,7 @@ import { en, type MessageKey } from "./en";
 
 const translations: Partial<Record<MessageKey, string>> = {
   "nav.home": "Startseite", "nav.matches": "Spiele", "nav.squad": "Kader", "nav.training": "Training", "nav.stats": "Statistik", "nav.settings": "Einstellungen", "nav.opponents": "Gegner", "nav.main": "Hauptnavigation", "nav.language": "Sprache",
+  "c.more": "Weitere Aktionen", "admin.post": "Anfrage veröffentlichen", "pub.filters": "Filter", "dash.openMatch": "Spiel öffnen",
   "c.save": "Speichern", "c.saving": "Wird gespeichert…", "c.cancel": "Abbrechen", "c.close": "Schließen", "c.delete": "Löschen", "c.edit": "Bearbeiten", "c.back": "Zurück", "c.loading": "Wird geladen…", "c.wait": "Bitte warten…", "c.restore": "Wiederherstellen", "c.copied": "Kopiert", "c.current": "aktuell", "c.optional": "(optional)", "c.live": "LIVE", "c.cancelled": "Abgesagt",
   "login.tagline": "Kader, Aufstellung und Verfügbarkeit in wenigen Minuten.", "login.signin": "Anmelden", "login.newClub": "Neuer Verein", "login.join": "Mit Code beitreten", "login.name": "Dein Name", "login.club": "Vereinsname", "login.code": "Einladungscode", "login.email": "E-Mail", "login.password": "Passwort", "login.passwordNew": "Passwort (mindestens 8 Zeichen)", "login.btnCreate": "Verein erstellen", "login.btnJoin": "Verein beitreten",
   "lp.nav.features": "Funktionen", "lp.nav.how": "So funktioniert’s", "lp.nav.teams": "Teams finden", "lp.signin": "Anmelden", "lp.open": "App öffnen", "lp.start": "Verein gründen",

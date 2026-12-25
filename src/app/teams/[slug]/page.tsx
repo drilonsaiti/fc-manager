@@ -35,7 +35,7 @@ export default async function TeamPage({ params }: Props) {
   const { slug } = await params;
   const data = await load(slug);
   if (!data) notFound();
-  return <main className="mx-auto max-w-4xl px-4 py-10 space-y-6">
+  return <main>
     <TeamProfile profile={data.profile} matches={data.schedule} />
   </main>;
 }

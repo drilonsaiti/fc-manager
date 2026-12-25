@@ -26,5 +26,5 @@ export function useNotice(ms = 3000) {
 
 /** Props for the element that shows a notice. */
 export function noticeProps(notice: Notice | null) {
-  return { role: notice?.error ? "alert" : "status", className: notice?.error ? "text-red-400" : "text-green-400" } as const;
+  return { role: notice?.error ? "alert" : "status", className: notice?.error ? "text-no" : "text-yes" } as const;
 }

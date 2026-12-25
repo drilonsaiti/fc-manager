@@ -71,23 +71,20 @@ export function MatchForm({ initial, defaultFormat = "11v11", onSubmit, onCancel
           <input className="input-field" inputMode="numeric" value={duration} onChange={(e) => setDuration(e.target.value)} />
         </Field>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="seg grid-cols-2">
         {[true, false].map((home) => (
-          <button type="button" key={String(home)} onClick={() => setIsHome(home)} aria-pressed={isHome === home}
-            className={`py-2.5 rounded-lg text-sm border ${isHome === home ? "bg-white text-black border-white" : "border-white/10 text-pitch-400"}`}>
-            {home ? t("f.home") : t("f.away")}
-          </button>
+          <button type="button" key={String(home)} onClick={() => setIsHome(home)} aria-pressed={isHome === home}>{home ? t("f.home") : t("f.away")}</button>
         ))}
       </div>
       <Field label={t("f.notes")}><textarea className="input-field" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} /></Field>
-      {PUBLIC_DISCOVERY_ENABLED && <label className="surface p-3 flex items-start gap-3 cursor-pointer">
-        <input type="checkbox" className="mt-1 w-5 h-5 accent-white shrink-0" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
-        <span><span className="block text-sm font-medium">{t("pub.scheduleToggle")}</span><span className="block text-xs text-pitch-400 mt-0.5">{t("pub.scheduleHelp")}</span></span>
+      {PUBLIC_DISCOVERY_ENABLED && <label className="surface-2 p-3.5 flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" className="check mt-0.5" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
+        <span><span className="block text-sm font-medium">{t("pub.scheduleToggle")}</span><span className="block text-[13px] text-soft mt-0.5">{t("pub.scheduleHelp")}</span></span>
       </label>}
-      {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
-      <div className="flex gap-2 justify-end">
+      {error && <p role="alert" className="text-no text-sm">{error}</p>}
+      <div className="modal-actions">
         <button type="button" className="btn-ghost" onClick={onCancel}>{t("c.cancel")}</button>
-        <button className="btn-primary disabled:opacity-60" disabled={busy}>{busy ? t("c.saving") : t("c.save")}</button>
+        <button className="btn-primary" disabled={busy}>{busy ? t("c.saving") : t("c.save")}</button>
       </div>
     </form>
   );

@@ -1,10 +1,13 @@
 "use client";
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, House, Search } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Search, SlidersHorizontal } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { ask, ConfirmHost } from "@/components/ui/Confirm";
 import { LangSwitch } from "@/components/ui/LangSwitch";
+import { formatDay, formatTime } from "@/i18n/dates";
+import { shortDate } from "@/lib/utils/datetime";
 import { challengeApi } from "@/lib/public/challenges";
 import { FORMAT_KEYS, type GameFormat } from "@/features/formats/config";
 import { useT } from "@/i18n";
@@ -93,83 +96,128 @@ export function TeamDiscovery({ teams, matches, challenges }: {
   const teamHasMore = teamList.hasMore, matchHasMore = matchList.hasMore, challengeHasMore = challengeList.hasMore;
   const pending = { teams: teamList.pending, matches: matchList.pending, challenges: challengeList.pending };
 
-  const filterControl = (label: string, value: string, set: (value: string) => void) => <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6c7569]">{label}<input className="mt-1.5 w-full rounded-xl border border-[#0d1510]/15 bg-white/70 px-3.5 py-3 text-sm text-[#0d1510] placeholder:text-[#6c7569]/70 focus:border-[#0d1510]/50 focus:outline-none" value={value} onChange={(e) => { set(e.target.value); setTeamPage(0); setMatchPage(0); setChallengePage(0); }} /></label>;
-  const formatControl = (label: string, value: string, set: (value: string) => void) => <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6c7569]">{label}<select className="mt-1.5 w-full rounded-xl border border-[#0d1510]/15 bg-white/70 px-3.5 py-3 text-sm text-[#0d1510] focus:border-[#0d1510]/50 focus:outline-none" value={value} onChange={(e) => { set(e.target.value); setTeamPage(0); setMatchPage(0); setChallengePage(0); }}><option value="">{t("pub.allFormats")}</option>{FORMAT_KEYS.map((x) => <option key={x} value={x}>{t(`fmt.${x}` as "fmt.11v11")}</option>)}</select></label>;
-  const dateControl = (label: string, value: string, set: (value: string) => void) => <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6c7569]">{label}<input type="date" className="mt-1.5 w-full rounded-xl border border-[#0d1510]/15 bg-white/70 px-3.5 py-3 text-sm text-[#0d1510] focus:border-[#0d1510]/50 focus:outline-none" value={value} onChange={(e) => { set(e.target.value); setTeamPage(0); setMatchPage(0); setChallengePage(0); }} /></label>;
-  const pager = (page: number, more: boolean, setPage: (next: number) => void, loading: boolean) => <div className="flex items-center justify-between border-t border-[#0d1510]/10 pt-4 text-sm"><span className="text-[#6c7569]">{t("pub.page", { page: page + 1 })}</span><div className="flex gap-2"><button type="button" disabled={page === 0 || loading} onClick={() => setPage(page - 1)} className="inline-flex items-center gap-1 rounded-full border border-[#0d1510]/20 px-3 py-2 disabled:opacity-40"><ChevronLeft size={16} />{t("pub.previous")}</button><button type="button" disabled={!more || loading} onClick={() => setPage(page + 1)} className="inline-flex items-center gap-1 rounded-full bg-[#0d1510] px-3 py-2 text-[#efeadc] disabled:opacity-40">{t("pub.next")}<ChevronRight size={16} /></button></div></div>;
+  const reset = () => { setTeamPage(0); setMatchPage(0); setChallengePage(0); };
+  const area = (value: string, set: (value: string) => void) => <PaperField label={t("pub.area")}><input className="paper-field" value={value} onChange={(e) => { set(e.target.value); reset(); }} /></PaperField>;
+  const formatFilter = (value: string, set: (value: string) => void) => <PaperField label={t("fmt.label")}><select className="paper-field select" value={value} onChange={(e) => { set(e.target.value); reset(); }}>
+    <option value="">{t("pub.allFormats")}</option>{FORMAT_KEYS.map((x) => <option key={x} value={x}>{t(`fmt.${x}` as "fmt.11v11")}</option>)}</select></PaperField>;
+  const levelFilter = (value: string, set: (value: string) => void) => <PaperField label={t("pub.level")}><select className="paper-field select" value={value} onChange={(e) => { set(e.target.value); reset(); }}>
+    <option value="">{t("pub.allLevels")}</option>{(["beginner", "recreational", "intermediate", "competitive", "elite"] as const).map((x) => <option key={x} value={x}>{t(`level.${x}` as "level.any")}</option>)}</select></PaperField>;
+  const dates = (from: string, setFrom: (value: string) => void, to: string, setTo: (value: string) => void) => <div className="grid grid-cols-2 gap-2">
+    <PaperField label={t("pub.from")}><input type="date" className="paper-field !px-2.5" value={from} onChange={(e) => { setFrom(e.target.value); reset(); }} /></PaperField>
+    <PaperField label={t("pub.to")}><input type="date" className="paper-field !px-2.5" value={to} onChange={(e) => { setTo(e.target.value); reset(); }} /></PaperField></div>;
+  // Nothing to turn: a single page has no pager.
+  const pager = (page: number, more: boolean, setPage: (next: number) => void, loading: boolean) => (page > 0 || more) && <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+    <span className="text-paper-soft tabular-nums">{t("pub.page", { page: page + 1 })}</span>
+    <div className="flex gap-2">
+      <button type="button" disabled={page === 0 || loading} onClick={() => setPage(page - 1)} className="btn-paper"><ChevronLeft className="w-4 h-4" aria-hidden />{t("pub.previous")}</button>
+      <button type="button" disabled={!more || loading} onClick={() => setPage(page + 1)} className="btn-ink">{t("pub.next")}<ChevronRight className="w-4 h-4" aria-hidden /></button>
+    </div></div>;
   const calendar = new Map<string, PublicMatchRow[]>();
   for (const match of visibleMatches) {
-    const key = new Date(match.kickoff).toLocaleDateString();
+    const key = formatDay(new Date(match.kickoff), locale, { weekday: "long", month: "long" });
     calendar.set(key, [...(calendar.get(key) ?? []), match]);
   }
 
-  return <main className="min-h-screen bg-[#efeadc] text-[#0d1510]">
-    <header className="relative isolate overflow-hidden rounded-b-[2rem] bg-[#0a1a12] px-5 pb-10 pt-7 text-[#efeadc] sm:px-10 sm:pb-14 sm:pt-9">
+  return <main className="min-h-dvh bg-paper text-ink">
+    <ConfirmHost />
+    <header className="relative isolate overflow-hidden rounded-b-[1.75rem] sm:rounded-b-[2rem] bg-[#0a1a12] px-4 sm:px-10 pt-[calc(1rem+env(safe-area-inset-top))] sm:pt-7 pb-9 sm:pb-14 text-chalk">
       <div aria-hidden className="absolute inset-0 -z-10 opacity-40" style={{ background: "repeating-linear-gradient(90deg,#0a1a12 0 9.09%,#10261b 9.09% 18.18%)" }} />
-      <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3"><Link href="/" className="font-display text-xl tracking-wider">FC MANAGER</Link><div className="flex flex-wrap items-center gap-2 sm:gap-3"><Link href="/" className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-[#efeadc] hover:bg-white/10"><House size={14} />{t("pub.home")}</Link><div className="text-[#efeadc]"><LangSwitch /></div><Link href={team ? "/dashboard" : "/login"} className="rounded-full bg-[#ffd84d] px-4 py-2 text-xs font-semibold uppercase tracking-wider text-[#0d1510] hover:bg-white">{team ? t("lp.open") : t("lp.signin")}</Link></div></nav>
-      <div className="mx-auto mt-16 max-w-7xl sm:mt-24"><p className="inline-flex items-center gap-3 text-xs font-semibold uppercase tracking-[.22em] text-[#ffd84d]"><span className="h-2 w-2 rounded-full bg-[#ffd84d]" />{t("pub.directoryEyebrow")}</p><h1 className="mt-5 max-w-4xl font-display text-5xl uppercase leading-[.94] tracking-wide sm:text-7xl lg:text-8xl">{t("pub.title")}</h1><p className="mt-5 max-w-xl text-sm leading-6 text-[#efeadc]/75 sm:text-base">{t("pub.intro")}</p></div>
+      <nav className="mx-auto max-w-7xl flex items-center justify-between gap-3">
+        <Link href="/" className="font-display font-semibold uppercase text-xl sm:text-2xl whitespace-nowrap">FC Manager</Link>
+        <div className="flex items-center gap-2"><span className="max-[400px]:hidden"><LangSwitch /></span><Link href={team ? "/dashboard" : "/login"} className="btn-primary">{team ? t("lp.open") : t("lp.signin")}</Link></div>
+      </nav>
+      <div className="mx-auto max-w-7xl mt-12 sm:mt-20">
+        <h1 className="title max-w-4xl text-[clamp(1.9rem,11.5vw,2.75rem)] sm:text-7xl lg:text-8xl [text-wrap:balance]">{t("pub.title")}</h1>
+        <p className="mt-4 sm:mt-5 max-w-xl text-[15px] sm:text-lg leading-relaxed text-chalk/80">{t("pub.intro")}</p>
+        <span className="hidden max-[400px]:inline-block mt-5"><LangSwitch /></span>
+      </div>
     </header>
-    <div className="mx-auto max-w-7xl space-y-10 px-5 py-10 sm:px-10 sm:py-14">
+    <div className="px-4 sm:px-10 py-7 sm:py-12"><div className="mx-auto max-w-7xl space-y-8 sm:space-y-10">
     <div className="space-y-5">
-      <div role="tablist" aria-label={t("pub.directoryTabs")} className="flex gap-2 overflow-x-auto border-b border-[#0d1510]/15 pb-3">
-        {(["all", "challenges", "matches", "teams"] as const).map((tab) => <button key={tab} id={`directory-tab-${tab}`} type="button" role="tab" aria-selected={activeTab === tab} aria-controls="directory-panel" onClick={() => setActiveTab(tab)} className={`shrink-0 rounded-full px-4 py-2.5 text-xs font-semibold uppercase tracking-wider transition-colors ${activeTab === tab ? "bg-[#ffd84d] text-[#0d1510]" : "border border-[#0d1510]/15 text-[#6c7569] hover:border-[#0d1510]/40 hover:text-[#0d1510]"}`}>
+      <label className="relative block max-w-2xl"><Search aria-hidden="true" className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-paper-soft" /><span className="sr-only">{t("pub.searchAll")}</span>
+        <input type="search" className="paper-field !min-h-[3.25rem] !pl-12 !rounded-xl !text-base" placeholder={t("pub.searchAll")} value={searchInput} onChange={(e) => { setSearchInput(e.target.value); reset(); }} /></label>
+      <div role="tablist" aria-label={t("pub.directoryTabs")} className="flex gap-1 -mx-4 px-4 sm:mx-0 sm:px-0 overflow-x-auto no-scrollbar border-b border-ink/15">
+        {(["all", "challenges", "matches", "teams"] as const).map((tab) => <button key={tab} id={`directory-tab-${tab}`} type="button" role="tab" aria-selected={activeTab === tab} aria-controls="directory-panel" onClick={() => setActiveTab(tab)}
+          className={`relative shrink-0 px-3 sm:px-4 h-12 text-sm font-semibold whitespace-nowrap transition-colors ${activeTab === tab ? "text-ink" : "text-paper-soft hover:text-ink"}`}>
           {tab === "all" ? t("pub.tabAll") : tab === "challenges" ? t("pub.challenges") : tab === "matches" ? t("pub.matches") : t("pub.teams")}
+          {activeTab === tab && <span className="absolute inset-x-2 bottom-0 h-[3px] rounded-full bg-ink" aria-hidden />}
         </button>)}
       </div>
-      <label className="relative block max-w-2xl"><Search aria-hidden="true" className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#6c7569]" /><span className="sr-only">{t("pub.searchAll")}</span><input type="search" className="w-full rounded-full border border-[#0d1510]/15 bg-white/70 py-3.5 pl-12 pr-5 text-sm text-[#0d1510] placeholder:text-[#6c7569]/75 focus:border-[#0d1510]/50 focus:outline-none" placeholder={t("pub.searchAll")} value={searchInput} onChange={(e) => { setSearchInput(e.target.value); setTeamPage(0); setMatchPage(0); setChallengePage(0); }} /></label>
     </div>
 
-    <div id="directory-panel" role="tabpanel" aria-labelledby={`directory-tab-${activeTab}`} tabIndex={0} className="space-y-14">
+    <div id="directory-panel" role="tabpanel" aria-labelledby={`directory-tab-${activeTab}`} tabIndex={0} className="space-y-12 sm:space-y-16 focus-visible:outline-offset-8">
 
-    {(activeTab === "all" || activeTab === "challenges") && <section id="challenges" className="space-y-5">
-      <SectionHeading eyebrow={t("pub.eyebrowChallenges")} title={t("pub.challenges")} count={visibleChallenges.length} />
-      <div className="grid gap-3 rounded-2xl border border-[#0d1510]/10 bg-white/55 p-4 sm:grid-cols-2 lg:grid-cols-4">
-        {filterControl(t("pub.area"), challengeArea, setChallengeArea)}{formatControl(t("pub.formats"), challengeFormat, setChallengeFormat)}
-        <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6c7569]">{t("pub.allLevels")}<select className="mt-1.5 w-full rounded-xl border border-[#0d1510]/15 bg-white/70 px-3.5 py-3 text-sm text-[#0d1510]" value={challengeLevel} onChange={(e) => { setChallengeLevel(e.target.value); setChallengePage(0); }}><option value="">{t("pub.allLevels")}</option>{(["beginner", "recreational", "intermediate", "competitive", "elite"] as const).map((x) => <option key={x} value={x}>{t(`level.${x}` as "level.any")}</option>)}</select></label>
-        <div className="grid grid-cols-2 gap-2">{dateControl(t("pub.from"), challengeFrom, setChallengeFrom)}{dateControl(t("pub.to"), challengeTo, setChallengeTo)}</div>
-      </div>
-      {visibleChallenges.length === 0 ? <EmptyResult text={t("pub.emptyChallenges")} loading={pending.challenges} /> : <div className="grid gap-3 md:grid-cols-2">{visibleChallenges.map((x) => <ChallengeCard key={x.id} challenge={x} />)}</div>}
+    {(activeTab === "all" || activeTab === "challenges") && <section id="challenges" className="space-y-4">
+      <Heading title={t("pub.challenges")} />
+      <Filters className="sm:grid-cols-2 lg:grid-cols-4" active={[challengeArea, challengeFormat, challengeLevel, challengeFrom, challengeTo]}>
+        {area(challengeArea, setChallengeArea)}{formatFilter(challengeFormat, setChallengeFormat)}{levelFilter(challengeLevel, setChallengeLevel)}{dates(challengeFrom, setChallengeFrom, challengeTo, setChallengeTo)}
+      </Filters>
+      {visibleChallenges.length === 0 ? <EmptyResult text={t("pub.emptyChallenges")} loading={pending.challenges} /> : <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{visibleChallenges.map((x) => <ChallengeCard key={x.id} challenge={x} />)}</div>}
       {pager(challengePage, challengeHasMore, setChallengePage, pending.challenges)}
     </section>}
 
-    {(activeTab === "all" || activeTab === "matches") && <section id="matches" className="space-y-5"><SectionHeading eyebrow={t("pub.eyebrowMatches")} title={t("pub.matches")} count={visibleMatches.length} />
-      <div className="grid gap-3 rounded-2xl border border-[#0d1510]/10 bg-white/55 p-4 sm:grid-cols-2 lg:grid-cols-4">{filterControl(t("pub.area"), matchArea, setMatchArea)}{formatControl(t("pub.formats"), matchFormat, setMatchFormat)}<div className="grid grid-cols-2 gap-2">{dateControl(t("pub.from"), matchFrom, setMatchFrom)}{dateControl(t("pub.to"), matchTo, setMatchTo)}</div></div>
-      {visibleMatches.length === 0 ? <EmptyResult text={t("pub.emptyMatches")} loading={pending.matches} /> : <div className="space-y-3">{[...calendar.entries()].map(([day, dayMatches]) => <section key={day} className="overflow-hidden rounded-2xl border border-[#0d1510]/10 bg-white/70">
-          <h3 className="bg-[#0d1510] px-4 py-2 text-xs uppercase tracking-widest text-[#efeadc]">{day}</h3>
-          <div className="divide-y divide-[#0d1510]/10">{dayMatches.map((x) => <div key={x.matchId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-4 text-sm">
-            <time className="font-semibold tabular-nums" dateTime={x.kickoff}>{new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(x.kickoff))}</time>
-            <span className="font-medium">{x.teamName} <span className="text-[#6c7569]">vs</span> {x.opponent}</span><span className="text-[#6c7569]">{x.venue || x.city} · {t(`fmt.${x.format}` as "fmt.11v11")}</span>
-            <Link href={`/teams/${encodeURIComponent(x.teamSlug)}`} className="ml-auto text-xs font-semibold uppercase tracking-wider underline decoration-[#e5392b] decoration-2 underline-offset-4">{t("pub.profile")}</Link>
-          </div>)}</div>
+    {(activeTab === "all" || activeTab === "matches") && <section id="matches" className="space-y-4"><Heading title={t("pub.matches")} />
+      <Filters className="sm:grid-cols-2 lg:grid-cols-3" active={[matchArea, matchFormat, matchFrom, matchTo]}>{area(matchArea, setMatchArea)}{formatFilter(matchFormat, setMatchFormat)}{dates(matchFrom, setMatchFrom, matchTo, setMatchTo)}</Filters>
+      {visibleMatches.length === 0 ? <EmptyResult text={t("pub.emptyMatches")} loading={pending.matches} /> : <div className="space-y-5">{[...calendar.entries()].map(([day, dayMatches]) => <section key={day}>
+          <h3 className="mb-2 text-[15px] font-semibold first-letter:uppercase">{day}</h3>
+          <ul className="paper-card divide-y divide-ink/10">{dayMatches.map((x) => <li key={x.matchId} className="flex items-center gap-4 px-4 py-3.5">
+            <time className="shrink-0 font-display font-semibold text-xl tabular-nums" dateTime={x.kickoff}>{formatTime(new Date(x.kickoff))}</time>
+            <span className="flex-1 min-w-0"><span className="block font-semibold text-[15px] leading-snug">{x.teamName} <span className="font-normal text-paper-soft">{t("m.vs")}</span> {x.opponent}</span>
+              <span className="block mt-0.5 text-[13px] text-paper-soft">{x.venue || x.city}, {t(`fmt.${x.format}` as "fmt.11v11")}</span></span>
+            <Link href={`/teams/${encodeURIComponent(x.teamSlug)}`} className="shrink-0 text-sm font-semibold underline underline-offset-4 decoration-ink/30 hover:decoration-ink max-sm:hidden">{t("pub.profile")}</Link>
+          </li>)}</ul>
         </section>)}</div>}
       {pager(matchPage, matchHasMore, setMatchPage, pending.matches)}
     </section>}
 
-    {(activeTab === "all" || activeTab === "teams") && <section id="teams" className="space-y-5"><SectionHeading eyebrow={t("pub.eyebrowTeams")} title={t("pub.teams")} count={visibleTeams.length} />
-      <div className="grid gap-3 rounded-2xl border border-[#0d1510]/10 bg-white/55 p-4 sm:grid-cols-2 lg:grid-cols-3">{filterControl(t("pub.area"), teamArea, setTeamArea)}{formatControl(t("pub.formats"), teamFormat, setTeamFormat)}<label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6c7569]">{t("pub.allLevels")}<select className="mt-1.5 w-full rounded-xl border border-[#0d1510]/15 bg-white/70 px-3.5 py-3 text-sm text-[#0d1510]" value={teamLevel} onChange={(e) => { setTeamLevel(e.target.value); setTeamPage(0); }}><option value="">{t("pub.allLevels")}</option>{(["beginner", "recreational", "intermediate", "competitive", "elite"] as const).map((x) => <option key={x} value={x}>{t(`level.${x}` as "level.any")}</option>)}</select></label></div>
+    {(activeTab === "all" || activeTab === "teams") && <section id="teams" className="space-y-4"><Heading title={t("pub.teams")} />
+      <Filters className="sm:grid-cols-3" active={[teamArea, teamFormat, teamLevel]}>{area(teamArea, setTeamArea)}{formatFilter(teamFormat, setTeamFormat)}{levelFilter(teamLevel, setTeamLevel)}</Filters>
       {visibleTeams.length === 0 ? <EmptyResult text={t("pub.emptyTeams")} loading={pending.teams} /> :
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{visibleTeams.map((x) => <Link key={x.slug} href={`/teams/${encodeURIComponent(x.slug)}`} className="group rounded-2xl border border-[#0d1510]/10 bg-white/70 p-5 transition hover:-translate-y-0.5 hover:border-[#0d1510]/30 hover:bg-white">
-          <div className="flex items-center gap-3"><div className="grid h-12 w-12 place-items-center overflow-hidden rounded-full bg-[#0a1a12] font-display text-xl text-[#ffd84d]">
-            {safeImageUrl(x.logoUrl) ? <Image src={safeImageUrl(x.logoUrl)!} alt="" width={44} height={44} unoptimized referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; }} className="w-full h-full object-cover" /> : x.name.slice(0, 1)}</div>
-            <div className="min-w-0 flex-1"><h3 className="truncate font-semibold">{x.name}</h3><p className="text-xs text-[#6c7569]">{x.city} · {t(`level.${x.level}` as "level.any")}</p></div><Search size={16} className="text-[#6c7569] transition group-hover:text-[#e5392b]" /></div>
-          <p className="mt-4 min-h-10 text-sm leading-5 text-[#6c7569] line-clamp-2">{x.bio}</p>
-          <p className="mt-4 border-t border-[#0d1510]/10 pt-3 text-xs text-[#6c7569]">{x.formats.map((f) => t(`fmt.${f}` as "fmt.11v11")).join(" · ")}{x.rosterCount != null ? ` · ${t("pub.squadCount", { count: x.rosterCount })}` : ""}</p>
-        </Link>)}</div>}
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{visibleTeams.map((x) => <li key={x.slug}><Link href={`/teams/${encodeURIComponent(x.slug)}`} className="paper-card h-full flex flex-col p-4 sm:p-5 hover:border-ink/40 hover:bg-white transition-colors">
+          <span className="flex items-center gap-3"><TeamLogo url={x.logoUrl} name={x.name} />
+            <span className="min-w-0 flex-1"><span className="block font-semibold leading-snug">{x.name}</span><span className="block text-[13px] text-paper-soft">{[x.city, x.level && x.level !== "any" ? t(`level.${x.level}` as "level.any") : ""].filter(Boolean).join(", ")}</span></span></span>
+          {x.bio && <span className="mt-3.5 text-sm leading-relaxed text-paper-soft line-clamp-2">{x.bio}</span>}
+          <span className="mt-auto pt-3.5 flex flex-wrap gap-1.5 text-xs font-medium">{x.formats.map((f) => <span key={f} className="rounded-md bg-ink/[.07] px-2 py-1">{t(`fmt.${f}` as "fmt.11v11")}</span>)}
+            {x.rosterCount != null && <span className="px-1 py-1 text-paper-soft">{t("pub.squadCount", { count: x.rosterCount })}</span>}</span>
+        </Link></li>)}</ul>}
       {pager(teamPage, teamHasMore, setTeamPage, pending.teams)}
     </section>}
     </div>
-    <footer className="border-t border-[#0d1510]/15 pt-5 text-xs uppercase tracking-widest text-[#6c7569]">FC MANAGER · {t("pub.directoryEyebrow")}</footer>
-    </div>
+    <footer className="border-t border-ink/15 pt-5 text-sm text-paper-soft">FC Manager</footer>
+    </div></div>
   </main>;
 }
 
-function SectionHeading({ eyebrow, title, count }: { eyebrow: string; title: string; count: number }) {
-  return <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#0d1510]/20 pb-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.2em] text-[#e5392b]">{eyebrow}</p><h2 className="mt-1 font-display text-3xl uppercase leading-none sm:text-4xl">{title}</h2></div><span className="rounded-full bg-[#ffd84d] px-3 py-1 text-xs font-semibold tabular-nums">{count}</span></div>;
+function Heading({ title }: { title: string }) {
+  return <h2 className="title text-2xl sm:text-4xl">{title}</h2>;
+}
+
+function PaperField({ label, children }: { label: string; children: ReactNode }) {
+  return <label className="block"><span className="block mb-1.5 text-[13px] font-medium text-paper-soft">{label}</span>{children}</label>;
+}
+
+/** The filters of one list. On a phone they stay folded, so the results are what you see first. */
+function Filters({ children, className, active }: { children: ReactNode; className: string; active: string[] }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const count = active.filter(Boolean).length;
+  return <div>
+    <button type="button" className="btn-paper sm:!hidden" aria-expanded={open} onClick={() => setOpen((o) => !o)}><SlidersHorizontal className="w-4 h-4" aria-hidden />{t("pub.filters")}{count > 0 && <span className="grid place-items-center min-w-5 h-5 rounded-full bg-ink text-paper text-xs">{count}</span>}</button>
+    <div className={`grid gap-3 max-sm:mt-3 ${open ? "" : "max-sm:hidden"} ${className}`}>{children}</div>
+  </div>;
+}
+
+function TeamLogo({ url, name }: { url: string | null; name: string }) {
+  const src = safeImageUrl(url);
+  return <span className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-[#0a1a12] font-display font-semibold text-xl text-card" aria-hidden>
+    {name.slice(0, 1).toUpperCase()}
+    {src && <Image src={src} alt="" width={48} height={48} unoptimized referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; }} className="absolute inset-0 w-full h-full object-cover" />}
+  </span>;
 }
 
 function EmptyResult({ text, loading }: { text: string; loading: boolean }) {
   const { t } = useT();
-  return <div className="rounded-2xl border border-dashed border-[#0d1510]/20 bg-white/40 px-5 py-10 text-center text-sm text-[#6c7569]">{loading ? t("c.loading") : text}</div>;
+  return <div className="rounded-2xl border border-dashed border-ink/25 px-5 py-10 text-center text-[15px] text-paper-soft">{loading ? t("c.loading") : text}</div>;
 }
 
 function ChallengeCard({ challenge }: { challenge: PublicChallengeRow }) {
@@ -196,27 +244,29 @@ function ChallengeCard({ challenge }: { challenge: PublicChallengeRow }) {
     finally { setBusy(false); }
   }
   async function block() {
-    if (!team || !canManage || !window.confirm(t("pub.confirmBlock"))) return;
+    if (!team || !canManage || !(await ask({ text: t("pub.confirmBlock"), action: t("pub.block"), danger: true }))) return;
     setBusy(true);
     try { await challengeApi({ action: "block", teamId: team.id, blockedTeamId: challenge.teamId }); setStatus(t("pub.blocked")); }
     catch { setStatus(t("pub.requestFailed")); }
     finally { setBusy(false); }
   }
-  return <article className="surface p-4 space-y-2">
-    <div className="flex items-center justify-between gap-2"><Link className="font-medium underline" href={`/teams/${encodeURIComponent(challenge.teamSlug)}`}>{challenge.teamName}</Link>
-      <span className="rounded-full bg-white/10 px-2 py-1 text-xs">{t(`fmt.${challenge.format}` as "fmt.11v11")}</span></div>
-    <p className="text-sm">{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(challenge.startsAt))}</p>
-    <p className="text-sm text-pitch-300">{challenge.location} · {challenge.city}</p>
-    <p className="text-xs text-pitch-400">{t(`level.${challenge.level}` as "level.any")}</p>
-    {challenge.notes && <p className="text-sm text-pitch-300">{challenge.notes}</p>}
-    {canManage && team?.slug !== challenge.teamSlug ? <>
+  return <article className="paper-card p-4 sm:p-5 flex flex-col gap-3">
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0"><Link className="font-semibold text-[17px] leading-snug hover:underline underline-offset-4" href={`/teams/${encodeURIComponent(challenge.teamSlug)}`}>{challenge.teamName}</Link>
+        <p className="mt-0.5 text-[13px] text-paper-soft">{t(`level.${challenge.level}` as "level.any")}</p></div>
+      <span className="shrink-0 rounded-md bg-ink px-2 py-1 text-xs font-semibold text-paper">{t(`fmt.${challenge.format}` as "fmt.11v11")}</span></div>
+    <div className="text-[15px]"><p className="font-semibold">{shortDate(new Date(challenge.startsAt), locale)}</p><p className="text-sm text-paper-soft">{[challenge.location, challenge.city].filter(Boolean).join(", ")}</p></div>
+    {challenge.notes && <p className="text-sm leading-relaxed text-paper-soft">{challenge.notes}</p>}
+    {canManage && team?.slug !== challenge.teamSlug ? <div className="mt-auto space-y-2.5">
       <label className="block"><span className="sr-only">{t("pub.requestMessage")}</span>
-        <input className="input-field" maxLength={1000} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t("pub.requestMessage")} /></label>
-      <div className="flex flex-wrap gap-2"><button disabled={busy} className="btn-primary" onClick={request}>{busy ? t("c.wait") : t("pub.request")}</button>
-        <button disabled={busy} className="btn-ghost" onClick={block}>{t("pub.block")}</button></div>
-      <div className="flex gap-2"><input className="input-field" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("pub.reportReason")} />
-        <button disabled={busy || !reason.trim()} className="btn-ghost" onClick={report}>{t("pub.report")}</button></div>
-    </> : !canManage ? <Link className="btn-primary inline-block" href="/login">{t("pub.loginRequired")}</Link> : null}
-    {status && <p role="status" className="text-xs text-green-300">{status}</p>}
+        <input className="paper-field" maxLength={1000} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t("pub.requestMessage")} /></label>
+      <button disabled={busy} className="btn-ink w-full" onClick={request}>{busy ? t("c.wait") : t("pub.request")}</button>
+      {/* Rarely needed, so out of the way. */}
+      <details className="text-sm"><summary className="cursor-pointer py-1.5 text-paper-soft hover:text-ink">{t("pub.report")}</summary>
+        <div className="mt-2 flex gap-2"><input className="paper-field" maxLength={500} aria-label={t("pub.reportReason")} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("pub.reportReason")} />
+          <button disabled={busy || !reason.trim()} className="btn-paper shrink-0" onClick={report}>{t("pub.report")}</button></div>
+        <button disabled={busy} className="btn-paper mt-2" onClick={block}>{t("pub.block")}</button></details>
+    </div> : !canManage ? <Link className="mt-auto text-sm font-semibold underline underline-offset-4 decoration-ink/30 hover:decoration-ink" href="/login">{t("pub.loginRequired")}</Link> : null}
+    {status && <p role="status" className="text-sm font-medium">{status}</p>}
   </article>;
 }

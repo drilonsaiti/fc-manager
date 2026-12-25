@@ -2,6 +2,7 @@ import { en, type MessageKey } from "./en";
 
 const translations: Partial<Record<MessageKey, string>> = {
   "nav.home": "Home", "nav.matches": "Partite", "nav.squad": "Rosa", "nav.training": "Allenamento", "nav.stats": "Statistiche", "nav.settings": "Impostazioni", "nav.opponents": "Avversari", "nav.main": "Navigazione principale", "nav.language": "Lingua",
+  "c.more": "Altre azioni", "admin.post": "Pubblica la sfida", "pub.filters": "Filtri", "dash.openMatch": "Apri partita",
   "c.save": "Salva", "c.saving": "Salvataggio…", "c.cancel": "Annulla", "c.close": "Chiudi", "c.delete": "Elimina", "c.edit": "Modifica", "c.back": "Indietro", "c.loading": "Caricamento…", "c.wait": "Attendi…", "c.restore": "Ripristina", "c.copied": "Copiato", "c.current": "corrente", "c.optional": "(facoltativo)", "c.live": "LIVE", "c.cancelled": "Annullata",
   "login.tagline": "Rosa, formazione e disponibilità in pochi minuti.", "login.signin": "Accedi", "login.newClub": "Nuova società", "login.join": "Unisciti con un codice", "login.name": "Il tuo nome", "login.club": "Nome della società", "login.code": "Codice d’invito", "login.email": "Email", "login.password": "Password", "login.passwordNew": "Password (almeno 8 caratteri)", "login.btnCreate": "Crea società", "login.btnJoin": "Unisciti alla società",
   "lp.nav.features": "Funzioni", "lp.nav.how": "Come funziona", "lp.nav.teams": "Trova squadre", "lp.signin": "Accedi", "lp.open": "Apri l’app", "lp.start": "Crea la tua società",

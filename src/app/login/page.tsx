@@ -1,13 +1,14 @@
 "use client";
 import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { createTeam, joinTeam } from "@/lib/db/teams";
 import { friendlyError } from "@/lib/db/util";
 import { useAuth } from "@/contexts/AuthContext";
-import { cn } from "@/lib/utils/cn";
 import { readSecretParam, stripSecretParam } from "@/lib/utils/secretParam";
 import { useT, type MessageKey } from "@/i18n";
+import { Field } from "@/components/ui/Field";
 import { LangSwitch } from "@/components/ui/LangSwitch";
 import { CAPTCHA_ENABLED, Turnstile } from "@/components/ui/Turnstile";
 
@@ -142,95 +143,95 @@ function Login() {
     }
   }
 
+  const signingIn = mode === "signin", newAccount = mode === "create" || mode === "join";
+  const heading = mode === "forgot" ? t("login.forgot") : mode === "reset" ? t("s.changePassword") : null;
+
   return (
-    <main className="min-h-dvh bg-pitch-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-8">
-          <h1 className="font-display text-5xl tracking-wide">FC MANAGER</h1>
-          <p className="text-pitch-400 text-sm mt-1">{t("login.tagline")}</p>
-          <LangSwitch className="mt-4" />
+    <main className="min-h-dvh bg-ground lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      {/* The pitch: half the screen on a desktop, a band at the top on a phone. */}
+      <div className="stripes relative overflow-hidden border-b lg:border-b-0 lg:border-r border-line px-5 lg:px-12 pt-[calc(1rem+env(safe-area-inset-top))] pb-7 lg:py-10 flex flex-col">
+        <svg viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 w-full h-full text-chalk/[.13]" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
+          <path d="M-20 400H620M0 0" /><circle cx="300" cy="400" r="120" /><circle cx="300" cy="400" r="4" fill="currentColor" />
+          <path d="M130 -10V130H470V-10M220 -10V52H380V-10M130 810V670H470V810M220 810V748H380V810M250 130a62 62 0 0 0 100 0M250 670a62 62 0 0 1 100 0" />
+        </svg>
+        <div className="relative flex items-center justify-between gap-3">
+          <Link href="/" className="font-display font-semibold uppercase text-xl lg:text-2xl whitespace-nowrap">FC Manager</Link>
+          <LangSwitch />
         </div>
+        <p className="relative title text-3xl lg:text-6xl mt-7 lg:mt-auto max-w-xl [text-wrap:balance]">{t("login.tagline")}</p>
+        <p className="relative mt-3 lg:mt-5 text-sm lg:text-base text-soft max-w-md">{t("login.playersNote")}</p>
+      </div>
 
-        {mode !== "forgot" && mode !== "reset" && (
-          <div className="grid grid-cols-3 gap-1 p-1 surface-2 mb-4" role="tablist">
-            {TABS.map((tab) => (
-              <button key={tab.id} type="button" role="tab" aria-selected={mode === tab.id}
-                onClick={() => { setMode(tab.id); setError(""); setInfo(""); }}
-                className={cn("py-2 rounded-lg text-xs font-medium transition-colors",
-                  mode === tab.id ? "bg-white text-black" : "text-pitch-400 hover:text-white")}>
-                {t(tab.label)}
+      <div className="flex justify-center lg:items-center px-5 py-7 lg:p-12">
+        <div className="w-full max-w-sm">
+          {heading ? <h1 className="text-2xl font-semibold mb-6">{heading}</h1> : (
+            <div className="seg grid-cols-3 mb-6" role="tablist">
+              {TABS.map((tab) => (
+                <button key={tab.id} type="button" role="tab" aria-selected={mode === tab.id} onClick={() => { setMode(tab.id); setError(""); setInfo(""); }}>{t(tab.label)}</button>
+              ))}
+            </div>
+          )}
+
+          {!loading && userId && !member && mode !== "reset" && (
+            <div role="status" className="surface p-4 mb-6 text-sm space-y-2">
+              <p className="text-card font-semibold">{t("login.noClub")}</p>
+              {loadError && <p className="text-no">{t("login.loadFail", { error: loadError })}</p>}
+              <p className="text-soft">{t("login.noClubHelp")}</p>
+              <button type="button" className="underline underline-offset-4 text-soft hover:text-chalk" onClick={() => signOut()}>{t("login.otherAccount")}</button>
+            </div>
+          )}
+
+          <form onSubmit={submit} className="space-y-4">
+            {mode === "forgot" && <p className="text-[15px] text-soft">{t("login.resetHelp")}</p>}
+            {mode === "reset" && !loading && !userId && <p role="alert" className="text-[15px] text-maybe">{t("login.resetExpired")}</p>}
+            {newAccount && (
+              <Field label={t("login.name")}><input className="input-field" name="name" value={name} autoComplete="name" onChange={(e) => setName(e.target.value)} maxLength={60} /></Field>
+            )}
+            {mode === "create" && (
+              <Field label={t("login.club")}><input className="input-field" name="club" autoComplete="organization" value={club} onChange={(e) => setClub(e.target.value)} maxLength={60} /></Field>
+            )}
+            {mode === "join" && (
+              <Field label={t("login.code")}><input className="input-field tracking-wide" name="invite-code" value={code}
+                onChange={(e) => setCode(e.target.value)} autoCapitalize="none" autoComplete="off" spellCheck={false} /></Field>
+            )}
+            {mode === "reset" ? (userId && (
+              <Field label={t("login.newPassword")}><input className="input-field" type="password" name="new-password"
+                value={password} required minLength={MIN_PASSWORD} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)} /></Field>
+            )) : !(userId && newAccount) && (
+              <>
+                <Field label={t("login.email")}><input className="input-field" type="email" name="email" spellCheck={false} value={email} required
+                  autoComplete="email" onChange={(e) => setEmail(e.target.value)} /></Field>
+                {mode !== "forgot" && (
+                  <Field label={t(signingIn ? "login.password" : "login.passwordNew")}><input className="input-field" type="password" name="password" value={password}
+                    // Sign-in accepts older 6-character passwords; new accounts need 8+.
+                    required minLength={signingIn ? 1 : MIN_PASSWORD} autoComplete={signingIn ? "current-password" : "new-password"}
+                    onChange={(e) => setPassword(e.target.value)} /></Field>
+                )}
+                <Turnstile onToken={setCaptcha} resetKey={captchaReset} action={signingIn ? "login" : mode === "forgot" ? "recover" : "signup"} />
+              </>
+            )}
+
+            {/* Honeypot */}
+            <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
+              <label>Website<input tabIndex={-1} autoComplete="off" name="website" value={trap} onChange={(e) => setTrap(e.target.value)} /></label>
+            </div>
+
+            {error && <p role="alert" className="text-no text-sm">{error}</p>}
+            {info && <p role="status" className="text-yes text-sm">{info}</p>}
+            {!(mode === "reset" && !userId) && (
+              <button className="btn-primary w-full !min-h-12 !text-base" disabled={busy}>
+                {busy ? t("c.wait") : signingIn ? t("login.signin") : mode === "create" ? t("login.btnCreate")
+                  : mode === "join" ? t("login.btnJoin") : mode === "forgot" ? t("login.resetSend") : t("login.setPassword")}
               </button>
-            ))}
-          </div>
-        )}
-
-        {!loading && userId && !member && mode !== "reset" && (
-          <div role="status" className="surface p-4 mb-4 text-sm space-y-2">
-            <p className="text-amber-400 font-medium">{t("login.noClub")}</p>
-            {loadError && <p className="text-red-400">{t("login.loadFail", { error: loadError })}</p>}
-            <p className="text-pitch-300">{t("login.noClubHelp")}</p>
-            <button type="button" className="underline text-pitch-400" onClick={() => signOut()}>{t("login.otherAccount")}</button>
-          </div>
-        )}
-
-        <form onSubmit={submit} className="surface p-5 space-y-3">
-          {mode === "forgot" && <p className="text-sm text-pitch-300">{t("login.resetHelp")}</p>}
-          {mode === "reset" && !loading && !userId && <p role="alert" className="text-sm text-amber-400">{t("login.resetExpired")}</p>}
-          {mode !== "signin" && mode !== "forgot" && mode !== "reset" && (
-            <input className="input-field" aria-label={t("login.name")} name="name" placeholder={t("login.name")} value={name} autoComplete="name"
-              onChange={(e) => setName(e.target.value)} maxLength={60} />
-          )}
-          {mode === "create" && (
-            <input className="input-field" aria-label={t("login.club")} name="club" autoComplete="organization" placeholder={t("login.club")} value={club}
-              onChange={(e) => setClub(e.target.value)} maxLength={60} />
-          )}
-          {mode === "join" && (
-            <input className="input-field font-mono tracking-wider" aria-label={t("login.code")} name="invite-code" placeholder={t("login.code")} value={code}
-              onChange={(e) => setCode(e.target.value)} autoCapitalize="none" autoComplete="off" spellCheck={false} />
-          )}
-          {mode === "reset" ? (userId && (
-            <input className="input-field" type="password" name="new-password" aria-label={t("login.newPassword")} placeholder={t("login.newPassword")}
-              value={password} required minLength={MIN_PASSWORD} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)} />
-          )) : !(userId && mode !== "signin" && mode !== "forgot") && (
-            <>
-              <input className="input-field" type="email" name="email" aria-label={t("login.email")} spellCheck={false} placeholder={t("login.email")} value={email} required
-                autoComplete="email" onChange={(e) => setEmail(e.target.value)} />
-              {mode !== "forgot" && (
-                <input className="input-field" type="password" name="password"
-                  aria-label={t(mode === "signin" ? "login.password" : "login.passwordNew")}
-                  placeholder={t(mode === "signin" ? "login.password" : "login.passwordNew")} value={password}
-                  // Sign-in accepts older 6-character passwords; new accounts need 8+.
-                  required minLength={mode === "signin" ? 1 : MIN_PASSWORD} autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                  onChange={(e) => setPassword(e.target.value)} />
-              )}
-              <Turnstile onToken={setCaptcha} resetKey={captchaReset} action={mode === "signin" ? "login" : mode === "forgot" ? "recover" : "signup"} />
-            </>
-          )}
-
-          {/* Honeypot */}
-          <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
-            <label>Website<input tabIndex={-1} autoComplete="off" name="website" value={trap} onChange={(e) => setTrap(e.target.value)} /></label>
-          </div>
-
-          {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
-          {info && <p role="status" className="text-green-400 text-sm">{info}</p>}
-          {!(mode === "reset" && !userId) && (
-            <button className="btn-primary w-full py-3 disabled:opacity-60" disabled={busy}>
-              {busy ? t("c.wait") : mode === "signin" ? t("login.signin") : mode === "create" ? t("login.btnCreate")
-                : mode === "join" ? t("login.btnJoin") : mode === "forgot" ? t("login.resetSend") : t("login.setPassword")}
-            </button>
-          )}
-          {(mode === "signin" || mode === "forgot" || mode === "reset") && (
-            <button type="button" className="block mx-auto text-xs text-pitch-400 underline"
-              onClick={() => { setMode(mode === "signin" || (mode === "reset" && !userId) ? "forgot" : "signin"); setError(""); setInfo(""); }}>
-              {mode === "signin" ? t("login.forgot") : mode === "reset" && !userId ? t("login.resetAgain") : t("login.backToSignin")}
-            </button>
-          )}
-        </form>
-
-        <p className="text-pitch-500 text-xs text-center mt-4">
-          {t("login.playersNote")}
-        </p>
+            )}
+            {!newAccount && (
+              <button type="button" className="block mx-auto min-h-10 px-3 text-sm text-soft underline underline-offset-4 decoration-muted hover:text-chalk"
+                onClick={() => { setMode(signingIn || (mode === "reset" && !userId) ? "forgot" : "signin"); setError(""); setInfo(""); }}>
+                {signingIn ? t("login.forgot") : mode === "reset" && !userId ? t("login.resetAgain") : t("login.backToSignin")}
+              </button>
+            )}
+          </form>
+        </div>
       </div>
     </main>
   );

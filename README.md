@@ -47,11 +47,14 @@ Personal player links and invite links carry their code after a `#` (`/a/<token>
 
 Every page is sent with a Content Security Policy (`next.config.ts`). If you add a service that loads scripts or receives data in the browser (analytics, maps, error tracking), add its address there or the browser will block it.
 
+## Design
+Colours are named by meaning in `tailwind.config.ts` (`ground`, `panel`, `chalk`, `card`, `yes`, `maybe`, `no` …) and shared by every page; buttons, fields and panels are classes in `src/app/globals.css`; page building blocks are in `src/components/ui/`. Use those instead of new colours, keep one `btn-primary` per screen, and ask with `ask()` (`Confirm.tsx`) instead of `confirm()`.
+
 ## Speed
 Policies compare `team_id` with a list of the user's clubs that is worked out once per query (`app.my_teams()`), not once per row; use the same form for new tables. Put the server functions in the region of your Supabase project (Vercel → Settings → Functions → Region): every database round trip crosses that distance.
 
 ## Scripts
-`npm run dev` · `npm run lint` · `npm test` (240+ tests incl. SQL/RLS) · `npm run build`
+`npm run dev` · `npm run lint` · `npm test` (245+ tests incl. SQL/RLS) · `npm run build`
 
 GitHub Actions (`.github/workflows/ci.yml`) runs lint, type-check, tests and a production build on every push and pull request.
 

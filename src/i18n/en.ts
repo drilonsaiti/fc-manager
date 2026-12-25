@@ -5,6 +5,7 @@ export const en = {
   "nav.stats": "Stats", "nav.settings": "Settings", "nav.opponents": "Opponents", "nav.main": "Main navigation", "nav.language": "Language",
 
   // common
+  "c.more": "More actions", "admin.post": "Post challenge", "pub.filters": "Filters", "dash.openMatch": "Open match",
   "c.save": "Save", "c.saving": "Saving…", "c.cancel": "Cancel", "c.close": "Close", "c.delete": "Delete", "c.edit": "Edit",
   "c.back": "Back", "c.loading": "Loading…", "c.wait": "Please wait…", "c.restore": "Restore",
   "c.copied": "Copied", "c.copyFail": "Couldn't copy. Select and copy manually.", "c.viewing": "viewing", "c.current": "current",
@@ -182,8 +183,8 @@ export const en = {
   // matchday
   "md.kickoff": "Kick off", "md.noLineup": "No lineup saved yet — you can still record the score and goals.",
   "md.lineupReady": "Lineup is ready.", "md.cancelled": "This match is cancelled.", "md.fullTime": "Full time",
-  "md.ourGoal": "⚽ Our goal", "md.theirGoal": "⚽ {opponent} goal", "md.yellow": "🟨 Yellow", "md.red": "🟥 Red",
-  "md.sub": "🔁 Substitution", "md.ownGoal": "Own goal", "md.us": "Us", "md.timeline": "Timeline", "md.confirmDeleteEvent": "Remove “{event}” from the timeline?", "md.nothing": "Nothing recorded yet.",
+  "md.ourGoal": "Our goal", "md.theirGoal": "{opponent} goal", "md.yellow": "Yellow", "md.red": "Red",
+  "md.sub": "Substitution", "md.ownGoal": "Own goal", "md.us": "Us", "md.timeline": "Timeline", "md.confirmDeleteEvent": "Remove “{event}” from the timeline?", "md.nothing": "Nothing recorded yet.",
   "md.undo": "Undo this event", "md.reopen": "Reopen to correct",
   "md.confirmReopen": "Reopen this match to correct it? Player stats are rebuilt when you finish again.",
   "md.finishHelp": "Check the final score. Player stats are saved from the events you recorded.",

@@ -9,12 +9,13 @@ import { friendlyError } from "@/lib/db/util";
 import { buildPlayerStats, clockMinute, computeScore, eventIssue, onPitch, playedSoFar, sortEvents } from "@/features/matchday/stats";
 import { useT, type MessageKey, type Params } from "@/i18n";
 import { Modal } from "@/components/ui/Modal";
+import { ask } from "@/components/ui/Confirm";
+import { EventIcon } from "@/components/ui/EventIcon";
+import { Scoreboard } from "@/components/ui/Scoreboard";
 import { cn } from "@/lib/utils/cn";
 import type { EventType, Match, MatchEvent, Player, Side } from "@/types";
 
 type Draft = { type: EventType; side: Side } | null;
-
-const ICON: Record<EventType, string> = { goal: "⚽", own_goal: "⚽", yellow: "🟨", red: "🟥", sub: "🔁" };
 
 type T = (key: MessageKey, params?: Params) => string;
 
@@ -33,7 +34,7 @@ export function describeEvent(e: MatchEvent, name: (id: string | null) => string
 
 export function MatchdayPanel({ match, players, onMatchChange }: { match: Match; players: Player[]; onMatchChange: () => void }) {
   const { t } = useT();
-  const { canManage } = useAuth();
+  const { team, canManage } = useAuth();
   const { events, mutate } = useEvents(match.id, match.status === "live");
   const { lineup } = useLineup(match.id);
   const [now, setNow] = useState(() => new Date());
@@ -71,69 +72,66 @@ export function MatchdayPanel({ match, players, onMatchChange }: { match: Match;
   // ── Not started ────────────────────────────────────────────────
   if (match.status === "scheduled" || match.status === "cancelled") {
     return (
-      <div className="surface p-6 text-center space-y-3">
-        <p className="text-pitch-300 text-sm">{match.status === "cancelled" ? t("md.cancelled") : hasLineup ? t("md.lineupReady") : t("md.noLineup")}</p>
+      <div className="stripes border border-line rounded-2xl px-5 py-12 text-center space-y-5">
+        <p className="text-soft text-[15px]">{match.status === "cancelled" ? t("md.cancelled") : hasLineup ? t("md.lineupReady") : t("md.noLineup")}</p>
         {canManage && match.status === "scheduled" && (
-          <button className="btn-primary inline-flex items-center gap-2 py-3 px-6 text-base" onClick={() => run(async () => { await startMatch(match.id); onMatchChange(); })}>
+          <button className="btn-primary !min-h-14 !px-8 !text-base" onClick={() => run(async () => { await startMatch(match.id); onMatchChange(); })}>
             <Play className="w-5 h-5" />{t("md.kickoff")}
           </button>
         )}
-        {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
+        {error && <p role="alert" className="text-no text-sm">{error}</p>}
       </div>
     );
   }
 
   const final = match.status === "final";
 
+  // Same order as on every scoreboard: home side first.
+  const us = { name: team && team.id === match.teamId ? team.name : t("md.us"), goals: final ? match.ourScore ?? 0 : score.us };
+  const them = { name: match.opponent, goals: final ? match.theirScore ?? 0 : score.them };
+  const [home, away] = match.isHome ? [us, them] : [them, us];
+
   return (
-    <section className="space-y-4" aria-label={t("tab.matchday")}>
-      <div className="surface p-5 text-center">
-        <p className="text-xs uppercase tracking-widest text-pitch-500">{final ? t("md.fullTime") : `${minute}'`}</p>
-        <p className="font-display text-6xl tracking-wide tabular-nums mt-1">
-          {(() => {
-            // Same order as the names below: home side first.
-            const us = final ? match.ourScore : score.us;
-            const them = final ? match.theirScore : score.them;
-            return match.isHome ? `${us} – ${them}` : `${them} – ${us}`;
-          })()}
-        </p>
-        <p className="text-sm text-pitch-400 mt-1">{match.isHome ? t("md.us") : match.opponent} – {match.isHome ? match.opponent : t("md.us")}</p>
+    <section aria-label={t("tab.matchday")} className={cn("grid gap-6 items-start", canManage && live && "lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8")}>
+      <div className="space-y-4 min-w-0">
+        <Scoreboard home={home.name} away={away.name} homeScore={home.goals} awayScore={away.goals}
+          label={final ? t("md.fullTime") : <span className="inline-flex items-center gap-2 text-card text-lg font-display tabular-nums"><span className="w-2 h-2 rounded-full bg-card animate-pulse" aria-hidden />{minute}&prime;</span>} />
+
+        {canManage && live && (
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              <Big tone="bg-yes text-ink" icon="goal" onClick={() => setDraft({ type: "goal", side: "us" })}>{t("md.ourGoal")}</Big>
+              <Big tone="bg-no text-ink" icon="goal" disabled={quickBusy} onClick={() => {
+                if (quickBusy) return;
+                setQuickBusy(true);
+                void run(() => add("goal", "them", minute, null, null)).finally(() => setQuickBusy(false));
+              }}>{t("md.theirGoal", { opponent: match.opponent })}</Big>
+              <Big icon="yellow" onClick={() => setDraft({ type: "yellow", side: "us" })}>{t("md.yellow")}</Big>
+              <Big icon="red" onClick={() => setDraft({ type: "red", side: "us" })}>{t("md.red")}</Big>
+              <Big icon="sub" onClick={() => setDraft({ type: "sub", side: "us" })}>{t("md.sub")}</Big>
+              <Big icon="own_goal" onClick={() => setDraft({ type: "own_goal", side: "us" })}>{t("md.ownGoal")}</Big>
+            </div>
+            <button className="btn-primary w-full !min-h-14 !text-base" onClick={() => setFinishing(true)}>
+              <Flag className="w-5 h-5" aria-hidden />{t("md.fullTime")}
+            </button>
+          </>
+        )}
+        {error && <p role="alert" className="text-no text-sm">{error}</p>}
       </div>
 
-      {canManage && live && (
-        <>
-          <div className="grid grid-cols-2 gap-2">
-            <Big tone="bg-green-500 text-black" onClick={() => setDraft({ type: "goal", side: "us" })}>{t("md.ourGoal")}</Big>
-            <Big tone="bg-red-500/90 text-white" disabled={quickBusy} onClick={() => {
-              if (quickBusy) return;
-              setQuickBusy(true);
-              void run(() => add("goal", "them", minute, null, null)).finally(() => setQuickBusy(false));
-            }}>{t("md.theirGoal", { opponent: match.opponent })}</Big>
-            <Big onClick={() => setDraft({ type: "yellow", side: "us" })}>{t("md.yellow")}</Big>
-            <Big onClick={() => setDraft({ type: "red", side: "us" })}>{t("md.red")}</Big>
-            <Big onClick={() => setDraft({ type: "sub", side: "us" })}>{t("md.sub")}</Big>
-            <Big onClick={() => setDraft({ type: "own_goal", side: "us" })}>{t("md.ownGoal")}</Big>
-          </div>
-          <button className="btn-primary w-full flex items-center justify-center gap-2 py-3" onClick={() => setFinishing(true)}>
-            <Flag className="w-4 h-4" />{t("md.fullTime")}
-          </button>
-        </>
-      )}
-      {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
-
-      <div>
-        <h3 className="text-xs uppercase tracking-widest text-pitch-500 mb-2">{t("md.timeline")}</h3>
-        {sorted.length === 0 ? <p className="text-sm text-pitch-500">{t("md.nothing")}</p> : (
-          <ul className="surface divide-y divide-white/5">
+      <div className="min-w-0">
+        <h3 className="section-title mb-3">{t("md.timeline")}</h3>
+        {sorted.length === 0 ? <p className="text-sm text-muted">{t("md.nothing")}</p> : (
+          <ul className="surface divide-y divide-line">
             {sorted.map((e) => (
-              <li key={e.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-                <span className="w-9 text-pitch-500 tabular-nums">{e.minute}&apos;</span>
-                <span aria-hidden>{ICON[e.type]}</span>
-                <span className="flex-1 min-w-0 truncate">{describeEvent(e, name, match.opponent, t)}</span>
+              <li key={e.id} className="flex items-center gap-3 pl-4 pr-1.5 min-h-12 py-1.5 text-sm">
+                <span className="w-8 shrink-0 font-display font-medium text-base text-soft tabular-nums">{e.minute}&prime;</span>
+                <span className="w-5 shrink-0 grid place-items-center"><EventIcon type={e.type} className={e.type === "goal" && e.side === "them" ? "text-no" : e.type === "goal" ? "text-yes" : undefined} /></span>
+                <span className="flex-1 min-w-0 leading-snug">{describeEvent(e, name, match.opponent, t)}</span>
                 {canManage && !final && (
-                  <button aria-label={t("md.undo")} className="p-1.5 text-pitch-500 hover:text-red-400"
+                  <button aria-label={t("md.undo")} className="btn-icon hover:!text-no"
                     onClick={() => run(async () => {
-                      if (!confirm(t("md.confirmDeleteEvent", { event: describeEvent(e, name, match.opponent, t) }))) return;
+                      if (!(await ask({ text: t("md.confirmDeleteEvent", { event: describeEvent(e, name, match.opponent, t) }), action: t("c.delete"), danger: true }))) return;
                       await deleteEvent(e.id); await mutate();
                     })}><Trash2 className="w-4 h-4" aria-hidden /></button>
                 )}
@@ -141,14 +139,13 @@ export function MatchdayPanel({ match, players, onMatchChange }: { match: Match;
             ))}
           </ul>
         )}
+        {canManage && final && (
+          <button className="btn-secondary mt-4" onClick={() => run(async () => {
+            if (!(await ask({ text: t("md.confirmReopen"), action: t("md.reopen") }))) return;
+            await reopenMatch(match.id); onMatchChange();
+          })}><RotateCcw className="w-4 h-4" aria-hidden />{t("md.reopen")}</button>
+        )}
       </div>
-
-      {canManage && final && (
-        <button className="btn-ghost flex items-center gap-2" onClick={() => run(async () => {
-          if (!confirm(t("md.confirmReopen"))) return;
-          await reopenMatch(match.id); onMatchChange();
-        })}><RotateCcw className="w-4 h-4" />{t("md.reopen")}</button>
-      )}
 
       {draft && (
         <EventSheet key={draft.type} draft={draft} defaultMinute={minute} duration={match.durationMinutes} players={players} starters={starters}
@@ -169,9 +166,12 @@ export function MatchdayPanel({ match, players, onMatchChange }: { match: Match;
   );
 }
 
-function Big({ children, onClick, tone = "surface-2", disabled }: { children: React.ReactNode; onClick: () => void; tone?: string; disabled?: boolean }) {
+/** Big enough to hit on the touchline, in the rain, with gloves on. */
+function Big({ children, onClick, icon, tone = "bg-raised border border-line text-chalk hover:border-chalk/40", disabled }: { children: React.ReactNode; onClick: () => void; icon: EventType; tone?: string; disabled?: boolean }) {
   return (
-    <button onClick={onClick} disabled={disabled} className={cn("rounded-xl py-5 text-base font-semibold active:scale-[0.97] transition-transform disabled:opacity-60", tone)}>{children}</button>
+    <button onClick={onClick} disabled={disabled} className={cn("min-h-[4.5rem] px-3 rounded-xl flex items-center justify-center gap-2.5 text-[15px] sm:text-base font-semibold leading-tight active:scale-[0.97] transition-transform disabled:opacity-60", tone)}>
+      <EventIcon type={icon} className={icon === "own_goal" ? "text-soft" : undefined} /><span className="min-w-0 [overflow-wrap:anywhere] text-left">{children}</span>
+    </button>
   );
 }
 
@@ -184,16 +184,16 @@ function FinishForm({ ours, theirs, onConfirm, onCancel }: { ours: number; their
   const valid = (v: string) => /^\d{1,2}$/.test(v);
   return (
     <div className="space-y-4">
-      <p className="text-sm text-pitch-300">{t("md.finishHelp")}</p>
+      <p className="text-sm text-soft">{t("md.finishHelp")}</p>
       <div className="flex items-center justify-center gap-3">
-        <input aria-label={t("md.ourGoals")} className="input-field !w-20 text-center text-2xl" inputMode="numeric" value={o} onChange={(e) => setO(e.target.value)} />
+        <input aria-label={t("md.ourGoals")} className="input-field !w-24 text-center font-display font-semibold !text-4xl !py-3" inputMode="numeric" value={o} onChange={(e) => setO(e.target.value)} />
         <span>–</span>
-        <input aria-label={t("md.theirGoals")} className="input-field !w-20 text-center text-2xl" inputMode="numeric" value={th} onChange={(e) => setTh(e.target.value)} />
+        <input aria-label={t("md.theirGoals")} className="input-field !w-24 text-center font-display font-semibold !text-4xl !py-3" inputMode="numeric" value={th} onChange={(e) => setTh(e.target.value)} />
       </div>
-      {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
+      {error && <p role="alert" className="text-no text-sm">{error}</p>}
       <div className="flex justify-end gap-2">
         <button className="btn-ghost" onClick={onCancel}>{t("md.back")}</button>
-        <button className="btn-primary flex items-center gap-2 disabled:opacity-60" disabled={busy || !valid(o) || !valid(th)}
+        <button className="btn-primary" disabled={busy || !valid(o) || !valid(th)}
           onClick={async () => { setBusy(true); try { await onConfirm(Number(o), Number(th)); } catch (e) { setError(friendlyError(e)); setBusy(false); } }}>
           <Square className="w-4 h-4" />{t("md.finish")}
         </button>
@@ -244,17 +244,17 @@ function EventSheet({ draft, defaultMinute, duration, players, starters, events,
   }
 
   return (
-    <Modal open onClose={onClose} title={`${ICON[draft.type]} ${t(eventTitle[draft.type])}`}>
+    <Modal open onClose={onClose} title={t(eventTitle[draft.type])}>
       <div className="space-y-4">
         <label className="flex items-center gap-3 text-sm">{t("md.minute")}
           <input className="input-field !w-20 text-center" inputMode="numeric" value={minute} onChange={(e) => setMinute(e.target.value)} />
         </label>
         <PickList title={t(t1)} players={primaryList} value={primary} onChange={(id) => { setPrimary(id); if (id === related) setRelated(null); }} allowNone={draft.type === "goal"} noneLabel={t("md.skip")} empty={t("md.nobody")} />
         {t2 && <PickList title={t(t2)} players={relatedList} value={related} onChange={setRelated} allowNone={!isSub} noneLabel={t("md.noAssist")} empty={t("md.nobody")} />}
-        {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
-        <div className="flex justify-end gap-2">
+        {error && <p role="alert" className="text-no text-sm">{error}</p>}
+        <div className="modal-actions">
           <button className="btn-ghost" onClick={onClose}>{t("c.cancel")}</button>
-          <button className="btn-primary disabled:opacity-60" disabled={busy} onClick={save}>{busy ? t("c.saving") : t("c.save")}</button>
+          <button className="btn-primary" disabled={busy} onClick={save}>{busy ? t("c.saving") : t("c.save")}</button>
         </div>
       </div>
     </Modal>
@@ -266,19 +266,19 @@ function PickList({ title, players, value, onChange, allowNone, noneLabel, empty
 }) {
   return (
     <fieldset>
-      <legend className="text-xs text-pitch-400 mb-2">{title}</legend>
+      <legend className="text-sm font-medium text-soft mb-2">{title}</legend>
       <div className="flex flex-wrap gap-2">
         {allowNone && (
           <button type="button" aria-pressed={value === null} onClick={() => onChange(null)}
-            className={cn("px-3 py-2 rounded-lg border text-sm", value === null ? "bg-white text-black border-white" : "border-white/10 text-pitch-400")}>{noneLabel}</button>
+            className={cn("chip")}>{noneLabel}</button>
         )}
         {players.map((p) => (
           <button type="button" key={p.id} aria-pressed={value === p.id} onClick={() => onChange(p.id)}
-            className={cn("px-3 py-2 rounded-lg border text-sm", value === p.id ? "bg-white text-black border-white" : "border-white/10")}>
-            {p.number != null && <span className="text-pitch-500 mr-1.5 tabular-nums">{p.number}</span>}{p.name}
+            className={cn("chip !text-current", value !== p.id && "!text-chalk")}>
+            {p.number != null && <span className="font-display font-medium opacity-60 tabular-nums">{p.number}</span>}{p.name}
           </button>
         ))}
-        {players.length === 0 && <span className="text-xs text-pitch-500">{empty}</span>}
+        {players.length === 0 && <span className="text-xs text-muted">{empty}</span>}
       </div>
     </fieldset>
   );

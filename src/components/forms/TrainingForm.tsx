@@ -50,10 +50,10 @@ export function TrainingForm({ initial, onSubmit, onCancel }: {
         </select>
       </Field>
       <Field label={t("f.notes")}><textarea className="input-field" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} /></Field>
-      {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
-      <div className="flex gap-2 justify-end">
+      {error && <p role="alert" className="text-no text-sm">{error}</p>}
+      <div className="modal-actions">
         <button type="button" className="btn-ghost" onClick={onCancel}>{t("c.cancel")}</button>
-        <button className="btn-primary disabled:opacity-60" disabled={busy}>{busy ? t("c.saving") : t("c.save")}</button>
+        <button className="btn-primary" disabled={busy}>{busy ? t("c.saving") : t("c.save")}</button>
       </div>
     </form>
   );

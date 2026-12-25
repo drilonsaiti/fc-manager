@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { Check, HelpCircle, X } from "lucide-react";
+import { Check, CheckCircle2, ChevronRight, HelpCircle, MapPin, X } from "lucide-react";
 import { formatKickoff, publicHeading } from "@/features/availability/logic";
 import { useT, type MessageKey } from "@/i18n";
 import { LangSwitch } from "@/components/ui/LangSwitch";
@@ -13,9 +13,9 @@ import type { AvailabilityStatus, PublicEvent } from "@/types";
 type Load = { state: "loading" } | { state: "missing" } | { state: "error" } | { state: "ready"; event: PublicEvent };
 
 const OPTIONS: { status: AvailabilityStatus; label: MessageKey; icon: typeof Check; tone: string }[] = [
-  { status: "yes", label: "pub.yes", icon: Check, tone: "bg-green-500 text-black" },
-  { status: "maybe", label: "pub.maybe", icon: HelpCircle, tone: "bg-amber-400 text-black" },
-  { status: "no", label: "pub.no", icon: X, tone: "bg-red-500 text-white" },
+  { status: "yes", label: "pub.yes", icon: Check, tone: "bg-yes text-ink" },
+  { status: "maybe", label: "pub.maybe", icon: HelpCircle, tone: "bg-maybe text-ink" },
+  { status: "no", label: "pub.no", icon: X, tone: "bg-no text-ink" },
 ];
 
 const since = (t: number) => Date.now() - t;
@@ -137,8 +137,8 @@ export default function PublicAvailabilityPage() {
   if (load.state !== "ready") {
     return (
       <Shell>
-        <h1 className="text-xl font-semibold">{load.state === "missing" ? t("pub.notFound") : t("pub.loadFail")}</h1>
-        <p className="text-pitch-400 text-sm mt-2">
+        <h1 className="text-xl font-semibold mt-2">{load.state === "missing" ? t("pub.notFound") : t("pub.loadFail")}</h1>
+        <p className="text-soft text-[15px] mt-2">
           {load.state === "missing" ? t("pub.notFoundHelp") : t("pub.loadFailHelp")}
         </p>
       </Shell>
@@ -154,30 +154,31 @@ export default function PublicAvailabilityPage() {
   const [hiBefore, hiAfter] = t("pub.hi", { name: "\u0000" }).split("\u0000");
 
   return (
-    <Shell>
-      <p className="text-pitch-400 text-xs uppercase tracking-widest">{event.team}</p>
-      <h1 className="font-display text-4xl tracking-wide mt-1">{heading}</h1>
-      <p className="text-pitch-300 text-sm mt-1">{formatKickoff(new Date(event.startsAt), locale)}</p>
-      {event.place && <p className="text-pitch-400 text-sm">📍 {event.place}</p>}
-
-      <div className="mt-6">
+    <Shell head={
+      <>
+        <p className="text-sm font-semibold text-card">{event.team}</p>
+        <h1 className="title text-4xl mt-1.5 [overflow-wrap:anywhere]">{heading}</h1>
+        <p className="mt-3 text-[15px]">{formatKickoff(new Date(event.startsAt), locale)}</p>
+        {event.place && <p className="mt-1 text-sm text-soft flex items-start gap-1.5"><MapPin className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />{event.place}</p>}
+      </>
+    }>
         {event.closed ? (
-          <p className="surface p-4 text-sm text-pitch-300">{t("pub.closed")}</p>
+          <p className="surface p-4 text-[15px] text-soft">{t("pub.closed")}</p>
         ) : !player && event.strict ? (
-          <p className="surface p-4 text-sm text-pitch-300">{t("pub.personalOnly")}</p>
+          <p className="surface p-4 text-[15px] text-soft">{t("pub.personalOnly")}</p>
         ) : !player ? (
           <>
-            <p className="text-sm text-pitch-300 mb-3">{t("pub.who")}</p>
+            <h2 className="text-lg font-semibold mb-3">{t("pub.who")}</h2>
             {event.roster.length === 0 ? (
-              <p className="text-pitch-400 text-sm">{t("pub.emptySquad")}</p>
+              <p className="text-soft text-sm">{t("pub.emptySquad")}</p>
             ) : (
-              <ul className="grid grid-cols-1 gap-2">
+              <ul className="surface divide-y divide-line overflow-hidden">
                 {event.roster.map((p) => (
                   <li key={p.id}>
-                    <button onClick={() => choose(p.id)}
-                      className="w-full surface-2 px-4 py-3.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform">
-                      <span className="w-8 text-pitch-500 text-sm tabular-nums">{p.number ?? ""}</span>
-                      <span className="font-medium">{p.name}</span>
+                    <button onClick={() => choose(p.id)} className="w-full pl-2 pr-4 min-h-14 text-left flex items-center gap-3 hover:bg-chalk/5 active:bg-chalk/10 transition-colors">
+                      <span className="w-10 shrink-0 text-center font-display font-semibold text-xl text-soft tabular-nums">{p.number ?? ""}</span>
+                      <span className="flex-1 min-w-0 font-medium [overflow-wrap:anywhere]">{p.name}</span>
+                      <ChevronRight className="w-4 h-4 text-muted" aria-hidden />
                     </button>
                   </li>
                 ))}
@@ -186,30 +187,33 @@ export default function PublicAvailabilityPage() {
           </>
         ) : (
           <>
-            <p className="text-sm text-pitch-300 mb-3">
-              {hiBefore}<strong className="text-white">{player.name}</strong>{hiAfter}{" "}
-              {!code && <button className="underline text-pitch-400" onClick={() => choose(null)}>{t("pub.notYou")}</button>}
+            <p className="text-[17px] text-soft mb-4">
+              {hiBefore}<strong className="text-chalk font-semibold">{player.name}</strong>{hiAfter}{" "}
+              {!code && <button className="underline underline-offset-4 decoration-muted hover:text-chalk" onClick={() => choose(null)}>{t("pub.notYou")}</button>}
             </p>
-            <div className="grid gap-3">
-              {OPTIONS.map(({ status, label: text, icon: Icon, tone }) => (
-                <button key={status} disabled={busy} onClick={() => send(status)}
-                  aria-pressed={answer === status}
-                  className={cn("rounded-2xl py-5 text-lg font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition",
-                    tone, answer && answer !== status && "opacity-30", busy && "opacity-60")}>
-                  <Icon className="w-6 h-6" />{t(text)}
-                </button>
-              ))}
+            <div className="grid gap-2.5">
+              {OPTIONS.map(({ status, label: text, icon: Icon, tone }) => {
+                const picked = answer === status;
+                return (
+                  <button key={status} disabled={busy} onClick={() => send(status)} aria-pressed={picked}
+                    className={cn("rounded-2xl min-h-[4.5rem] px-5 text-lg font-semibold flex items-center gap-3.5 text-left active:scale-[0.98] transition-[background-color,color,opacity,transform]",
+                      // Before an answer all three are in full colour; afterwards only the chosen one is.
+                      !answer || picked ? tone : "bg-raised border border-line text-soft", busy && "opacity-60")}>
+                    <Icon className="w-6 h-6 shrink-0" strokeWidth={2.25} aria-hidden /><span className="flex-1">{t(text)}</span>
+                    {picked && <CheckCircle2 className="w-6 h-6 shrink-0" aria-hidden />}
+                  </button>
+                );
+              })}
             </div>
-            {answer && justSaved && <p role="status" className="mt-4 text-center text-green-400 font-medium">✓ {t(savedKey(event.kind, answer))}. {t("pub.canChange")}</p>}
+            {answer && justSaved && <p role="status" className="mt-5 text-[15px]"><strong className="font-semibold">{t(savedKey(event.kind, answer))}.</strong> <span className="text-soft">{t("pub.canChange")}</span></p>}
             {answer && !justSaved && (
-              <p role="status" className="mt-4 text-center text-pitch-300 text-sm">
+              <p role="status" className="mt-5 text-soft text-[15px]">
                 {t("pub.current", { answer: t(OPTIONS.find((o) => o.status === answer)!.label) })}
               </p>
             )}
-            {error && <p role="alert" className="mt-4 text-center text-red-400 text-sm">{error}</p>}
+            {error && <p role="alert" className="mt-5 text-no text-[15px]">{error}</p>}
           </>
         )}
-      </div>
 
       {/* Honeypot: invisible to people, tempting to bots */}
       <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
@@ -219,13 +223,17 @@ export default function PublicAvailabilityPage() {
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+/** Match on the pitch at the top, the question below: nothing else, because players open this between two other things. */
+function Shell({ head, children }: { head?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <main className="min-h-dvh bg-pitch-950 flex justify-center p-5">
-      <div className="w-full max-w-sm pt-4 relative">
-        <div className="flex justify-end mb-4"><LangSwitch /></div>
-        {children}
+    <main className="min-h-dvh bg-ground">
+      <div className="stripes border-b border-line">
+        <div className="max-w-md mx-auto px-5 pt-[calc(1rem+env(safe-area-inset-top))] pb-6">
+          <div className="flex items-center justify-between gap-3"><span className="font-display font-medium tracking-wide text-soft whitespace-nowrap">FC Manager</span><LangSwitch /></div>
+          {head && <div className="mt-7">{head}</div>}
+        </div>
       </div>
+      <div className="relative max-w-md mx-auto px-5 py-6 pb-12">{children}</div>
     </main>
   );
 }

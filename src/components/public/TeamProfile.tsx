@@ -6,6 +6,8 @@ import { useT } from "@/i18n";
 import { safeImageUrl } from "@/lib/utils/safeImageUrl";
 import { shortDate } from "@/lib/utils/datetime";
 import Image from "next/image";
+import { ArrowLeft } from "lucide-react";
+import { Section } from "@/components/ui/Section";
 
 const noop = () => () => {};
 /**
@@ -20,23 +22,35 @@ function LocalKickoff({ iso, locale }: { iso: string; locale: string }) {
 
 export function TeamProfile({ profile, matches }: { profile: PublicTeamRow; matches: PublicMatchRow[] }) {
   const { t, locale } = useT();
+  const logo = safeImageUrl(profile.logoUrl);
   return <>
-    <Link href="/teams" className="text-sm text-pitch-400 underline">← {t("pub.title")}</Link>
-    <header className="surface p-5 sm:p-7 space-y-3">
-      <p className="text-xs uppercase tracking-widest text-pitch-400">{t("pub.profile")}</p>
-      {safeImageUrl(profile.logoUrl) && <Image src={safeImageUrl(profile.logoUrl)!} alt="" width={88} height={88} unoptimized referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; }} className="w-20 h-20 rounded-full object-cover bg-white/10" />}
-      <h1 className="font-display text-4xl sm:text-5xl">{profile.name}</h1>
-      <p className="text-pitch-300">{profile.city}{profile.level ? ` · ${t(`level.${profile.level}` as "level.any")}` : ""}</p>
-      {profile.bio && <p className="max-w-2xl text-sm text-pitch-200 whitespace-pre-wrap">{profile.bio}</p>}
-      <div className="flex flex-wrap gap-2">{profile.formats.map((format) => <span key={format} className="rounded-full bg-white/10 px-3 py-1 text-xs">{t(`fmt.${format}` as "fmt.11v11")}</span>)}</div>
-      {profile.rosterCount != null && <p className="text-sm text-pitch-300">{t("pub.squadCount", { count: profile.rosterCount })}</p>}
-      {profile.contactPreference && <p className="text-xs text-pitch-400">{t("pub.contact")}: {t(`s.contact.${profile.contactPreference}` as "s.contact.in_app")}</p>}
+    <header className="stripes border-b border-line">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-5 pb-8 sm:pb-12">
+        <Link href="/teams" className="inline-flex items-center gap-1.5 min-h-10 text-sm text-soft hover:text-chalk"><ArrowLeft className="w-4 h-4" aria-hidden />{t("pub.title")}</Link>
+        <div className="mt-6 sm:mt-10 flex flex-wrap items-center gap-x-6 gap-y-4">
+          {logo && <Image src={logo} alt="" width={96} height={96} unoptimized referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; }} className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover bg-chalk/10" />}
+          <div className="min-w-0">
+            <h1 className="title text-4xl sm:text-6xl [overflow-wrap:anywhere]">{profile.name}</h1>
+            <p className="mt-2.5 text-[15px] text-soft">{[profile.city, profile.level && profile.level !== "any" ? t(`level.${profile.level}` as "level.any") : ""].filter(Boolean).join(", ")}</p>
+          </div>
+        </div>
+      </div>
     </header>
-    {matches.length > 0 && <section className="space-y-3"><h2 className="font-display text-2xl">{t("pub.matches")}</h2>
-      <div className="surface divide-y divide-white/5">{matches.map((m) => <div key={m.matchId} className="px-4 py-3 flex flex-wrap gap-2 text-sm">
-        <LocalKickoff iso={m.kickoff} locale={locale} />
-        <span>{m.opponent}</span><span className="text-pitch-400">{m.venue} · {t(`fmt.${m.format}` as "fmt.11v11")}</span>
-      </div>)}</div>
-    </section>}
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10 grid gap-10 md:grid-cols-[minmax(0,1fr)_16rem] items-start">
+      <div className="space-y-10 min-w-0">
+        {profile.bio && <p className="max-w-prose text-[17px] leading-relaxed whitespace-pre-wrap">{profile.bio}</p>}
+        {matches.length > 0 && <Section title={t("pub.matches")}>
+          <ul className="surface divide-y divide-line">{matches.map((m) => <li key={m.matchId} className="px-4 py-3.5">
+            <p className="font-semibold text-[15px]">{m.opponent}</p>
+            <p className="mt-0.5 text-[13px] text-soft"><LocalKickoff iso={m.kickoff} locale={locale} /><span className="text-muted"> {[m.venue, t(`fmt.${m.format}` as "fmt.11v11")].filter(Boolean).join(", ")}</span></p>
+          </li>)}</ul>
+        </Section>}
+      </div>
+      <dl className="surface p-5 space-y-4 text-[15px]">
+        <div><dt className="text-[13px] text-muted mb-1.5">{t("pub.formats")}</dt><dd className="flex flex-wrap gap-1.5">{profile.formats.map((format) => <span key={format} className="rounded-md bg-chalk/10 px-2 py-1 text-[13px] font-medium">{t(`fmt.${format}` as "fmt.11v11")}</span>)}</dd></div>
+        {profile.rosterCount != null && <div><dt className="text-[13px] text-muted">{t("nav.squad")}</dt><dd>{t("pub.squadCount", { count: profile.rosterCount })}</dd></div>}
+        {profile.contactPreference && <div><dt className="text-[13px] text-muted">{t("pub.contact")}</dt><dd>{t(`s.contact.${profile.contactPreference}` as "s.contact.in_app")}</dd></div>}
+      </dl>
+    </div>
   </>;
 }

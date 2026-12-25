@@ -4,6 +4,7 @@ export const mk: Record<MessageKey, string> = {
   "nav.home": "Почетна", "nav.matches": "Натпревари", "nav.squad": "Тим", "nav.training": "Тренинзи",
   "nav.stats": "Статистика", "nav.settings": "Поставки", "nav.opponents": "Противници", "nav.main": "Главна навигација", "nav.language": "Јазик",
 
+  "c.more": "Повеќе опции", "admin.post": "Објави предизвик", "pub.filters": "Филтри", "dash.openMatch": "Отвори натпревар",
   "c.save": "Зачувај", "c.saving": "Се зачувува…", "c.cancel": "Откажи", "c.close": "Затвори", "c.delete": "Избриши", "c.edit": "Измени",
   "c.back": "Назад", "c.loading": "Се вчитува…", "c.wait": "Почекајте…", "c.restore": "Врати",
   "c.copied": "Копирано", "c.copyFail": "Не успеа копирањето. Означете и копирајте рачно.", "c.viewing": "се гледа", "c.current": "тековна",
@@ -169,8 +170,8 @@ export const mk: Record<MessageKey, string> = {
 
   "md.kickoff": "Почеток на натпреварот", "md.noLineup": "Нема зачуван состав — сепак може да ги запишете резултатот и головите.",
   "md.lineupReady": "Составот е готов.", "md.cancelled": "Овој натпревар е откажан.", "md.fullTime": "Крај на натпреварот",
-  "md.ourGoal": "⚽ Наш гол", "md.theirGoal": "⚽ Гол на {opponent}", "md.yellow": "🟨 Жолт", "md.red": "🟥 Црвен",
-  "md.sub": "🔁 Замена", "md.ownGoal": "Автогол", "md.us": "Ние", "md.timeline": "Тек на натпреварот", "md.confirmDeleteEvent": "Да се отстрани „{event}“ од текот на натпреварот?", "md.nothing": "Сè уште ништо не е запишано.",
+  "md.ourGoal": "Наш гол", "md.theirGoal": "Гол на {opponent}", "md.yellow": "Жолт", "md.red": "Црвен",
+  "md.sub": "Замена", "md.ownGoal": "Автогол", "md.us": "Ние", "md.timeline": "Тек на натпреварот", "md.confirmDeleteEvent": "Да се отстрани „{event}“ од текот на натпреварот?", "md.nothing": "Сè уште ништо не е запишано.",
   "md.undo": "Врати го настанот", "md.reopen": "Отвори за корекција",
   "md.confirmReopen": "Да го отворам натпреварот за корекција? Статистиката на играчите се пресметува повторно кога ќе го завршите.",
   "md.finishHelp": "Проверете го конечниот резултат. Статистиката на играчите се зачувува од настаните што ги запишавте.",

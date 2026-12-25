@@ -1,3 +1,30 @@
+# Design refresh (December 2026)
+
+No database change and no new environment variables. (`npm install` is needed: the fonts changed.)
+
+## One look
+- The app now uses the landing page's design: pitch green, chalk, card yellow and the Oswald headlines. It was plain black and white, so the public pages and the app looked like two products.
+- All colours are in `tailwind.config.ts`, all shared styles in `src/app/globals.css`. One yellow button per screen marks the main action.
+- New text font **Onest**. The old fonts had no Cyrillic letters, so Macedonian fell back to the phone's own font. `fonts.test.ts` checks every letter of all six languages.
+
+## Screens
+- **Home:** the next match (or the live score) with the whole squad as shirt numbers, coloured by answer. On a desktop, training, form and upcoming matches sit beside it.
+- **Match:** Edit, Cancel and Delete moved into one "…" menu; answers have their own colours (green, orange, red).
+- **Matches / Training:** one list with calendar dates; upcoming and past side by side on wide screens.
+- **Lineup on a phone:** pitch and players are visible together; the players are two rows you swipe sideways.
+- **Stats:** goals and assists come first and the names stay in place while scrolling (on a phone the goals were cut off).
+- **Opponents, Settings, Sign in, player link, team search, team page:** redesigned. Search filters are folded on phones.
+- The lineup image and the printed report use the same style.
+
+## Phones, tablets, desktops
+- Five tabs at the bottom of a phone (six did not fit), a narrow menu on tablets, a sidebar on desktops.
+- Checked on 595 page views (every page, six languages, 320 to 1920 px wide): nothing overflows or is cut off. The same check found 93 places before.
+
+## Details
+- Questions such as "Delete this match?" are part of the app instead of the browser's grey box; Cancel is preselected for anything that deletes.
+- Messages such as "Link copied" float, so the page no longer jumps. Failures in the social post dialog are no longer shown in green.
+- Accessibility: readable contrast everywhere, labels on all fields, focus returns to where it was when a dialog closes, larger touch targets.
+
 # Third audit: performance, security, sensitive data (December 2026)
 
 ## Do these before deploying

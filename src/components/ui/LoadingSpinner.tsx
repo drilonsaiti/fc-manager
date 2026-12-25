@@ -1,6 +1,6 @@
 export function LoadingSpinner({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
   const s = { sm: "w-5 h-5", md: "w-8 h-8", lg: "w-12 h-12" }[size];
-  return <div className={`${s} border-2 border-pitch-700 border-t-white rounded-full animate-spin`} />;
+  return <div className={`${s} border-2 border-line border-t-card rounded-full animate-spin`} />;
 }
 
 export function PageLoader() {
@@ -15,9 +15,9 @@ export function PageLoader() {
 export function ListSkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <div className="space-y-2" aria-busy="true" aria-live="polite">
-      <div className="h-9 w-40 rounded-lg bg-white/5 animate-pulse mb-4" />
+      <div className="h-9 w-40 rounded-lg bg-chalk/5 animate-pulse mb-5" />
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="h-[68px] rounded-xl bg-white/[0.04] border border-white/5 animate-pulse" />
+        <div key={i} className="h-[68px] rounded-xl bg-panel border border-line animate-pulse" />
       ))}
     </div>
   );

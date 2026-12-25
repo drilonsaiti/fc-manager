@@ -3,26 +3,65 @@
 @tailwind utilities;
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html { color-scheme: dark; -webkit-text-size-adjust: 100%; background: #050505; color: #fff; font-family: 'DM Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-body { background: #050505; min-height: 100dvh; }
+html { color-scheme: dark; -webkit-text-size-adjust: 100%; background: theme("colors.ground"); color: theme("colors.chalk"); font-family: theme("fontFamily.sans"); -webkit-font-smoothing: antialiased; }
+body { background: theme("colors.ground"); min-height: 100dvh; }
 button, a, select, summary, [role="tab"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offset: 2px; }
-input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
+:focus-visible { outline: 2px solid theme("colors.card"); outline-offset: 2px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, [role="dialog"]:focus-visible, [role="alertdialog"]:focus-visible { outline: none; }
 @media (max-width: 767px) { input, select, textarea { font-size: 16px !important; } } /* stops iOS zooming into fields */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
-@media print { html, body { background: #fff !important; color: #000 !important; } nav, header, aside { display: none !important; } .surface, .surface-2 { background: #fff !important; border-color: #ddd !important; } }
-::selection { background: rgba(255,255,255,0.15); }
-::-webkit-scrollbar { width: 4px; }
-::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 2px; }
+@media print {
+  html, body { background: #fff !important; }
+  body * { color: #000 !important; box-shadow: none !important; }
+  nav, header, aside, [role="tablist"] { display: none !important; }
+  .bg-ground, .surface, .surface-2, .stripes { background: #fff !important; border-color: #ccc !important; }
+}
+::selection { background: rgba(255, 216, 77, 0.3); }
+* { scrollbar-width: thin; scrollbar-color: #2b4636 transparent; }
 
 @layer components {
-  .surface { background: #111; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; }
-  .surface-2 { background: #1a1a1a; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; }
-  /* Only the properties that actually change are animated (transition-all also animates layout). */
-  .btn-primary { @apply bg-white text-black font-medium px-4 py-2 rounded-lg text-sm hover:bg-gray-100 active:scale-95 transition-[background-color,color,transform,opacity] duration-150; }
-  .btn-ghost { @apply text-pitch-400 font-medium px-4 py-2 rounded-lg text-sm hover:bg-white/5 hover:text-white active:scale-95 transition-[background-color,color,transform,opacity] duration-150; }
-  /* Keyboard focus must be clearly visible: a faint border change alone is not enough. */
-  .input-field { @apply w-full bg-pitch-800 border border-pitch-700 rounded-lg px-4 py-3 text-white placeholder-pitch-500 text-sm focus:outline-none focus:border-white/60 focus-visible:ring-2 focus-visible:ring-white/40 transition-colors; }
-  .badge { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium; }
-  .stat-card { background: #111; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px; }
+  /* ── Surfaces ── */
+  .surface { @apply bg-panel border border-line rounded-2xl; }
+  .surface-2 { @apply bg-raised border border-line rounded-xl; }
+  /* The mown stripes of the landing page's pitch: only behind the match that matters now. */
+  .stripes { background: repeating-linear-gradient(90deg, #0f2419 0 9.09%, #132b1f 9.09% 18.18%); }
+
+  /* ── Type ── */
+  .title { @apply font-display font-semibold uppercase leading-[1.05]; }
+  .section-title { @apply text-[15px] font-semibold text-chalk; }
+
+  /* ── Buttons ── one yellow button per screen; everything else is quieter. */
+  .btn { @apply inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-[10px] text-sm font-semibold text-center leading-tight active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none transition-[background-color,border-color,color,transform,opacity] duration-150; }
+  .btn-primary { @apply btn bg-card text-ink hover:bg-[#ffe382]; }
+  .btn-secondary { @apply btn bg-raised border border-line text-chalk hover:border-chalk/40; }
+  .btn-ghost { @apply btn text-soft hover:bg-chalk/5 hover:text-chalk; }
+  .btn-danger { @apply btn border border-no/40 text-no hover:bg-no/10; }
+  .btn-icon { @apply inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-[10px] text-soft hover:text-chalk hover:bg-chalk/5 active:scale-95 disabled:opacity-45 transition-[background-color,color,transform] duration-150; }
+  @media (pointer: coarse) { .btn { min-height: 44px; } .btn-icon { width: 44px; height: 44px; } }
+
+  /* ── Fields ── */
+  .input-field { @apply w-full bg-raised border border-line rounded-[10px] px-3.5 py-2.5 min-h-11 text-chalk placeholder:text-muted text-sm hover:border-chalk/25 focus:outline-none focus:border-card focus-visible:ring-2 focus-visible:ring-card/35 transition-colors; }
+  select.input-field, .select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2393a197' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.75rem center; padding-right: 2.25rem; }
+  .check { @apply appearance-none w-[22px] h-[22px] shrink-0 rounded-md border-2 border-muted bg-transparent bg-center bg-no-repeat cursor-pointer hover:border-chalk focus-visible:ring-2 focus-visible:ring-card/60 focus-visible:ring-offset-2 focus-visible:ring-offset-panel transition-colors; }
+  .check:checked { @apply bg-card border-card; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%230d1510' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E"); }
+
+  /* ── Choices ── */
+  .seg { @apply grid gap-1 p-1 bg-raised border border-line rounded-xl; }
+  .seg > * { @apply min-h-10 min-w-0 px-1 sm:px-2 [overflow-wrap:anywhere] rounded-lg text-[13px] font-semibold leading-tight text-soft hover:text-chalk disabled:opacity-35 transition-colors; }
+  .seg > [aria-selected="true"], .seg > [aria-checked="true"], .seg > [aria-pressed="true"] { @apply bg-chalk text-ink hover:text-ink; }
+  .chip { @apply inline-flex items-center gap-1.5 min-h-10 px-3 rounded-[10px] border border-line text-sm text-soft hover:text-chalk hover:border-chalk/35 active:scale-[0.98] transition-[background-color,border-color,color,transform]; }
+  .chip[aria-pressed="true"] { @apply bg-chalk border-chalk text-ink font-semibold; }
+
+  /* ── Light public pages (team search) ── */
+  .paper-card { @apply rounded-2xl border border-ink/10 bg-white/75; }
+  .paper-field { @apply block w-full min-h-11 rounded-[10px] border border-ink/15 bg-white px-3.5 text-sm text-ink placeholder:text-paper-soft hover:border-ink/30 focus:border-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-ink/20 transition-colors; color-scheme: light; }
+  .btn-ink { @apply btn bg-ink text-paper hover:bg-[#1d3326]; }
+  .btn-paper { @apply btn border border-ink/20 text-ink hover:border-ink/60; }
+
+  /* Cancel / Save of a dialog: always in sight, however long the form is. */
+  .modal-actions { @apply sticky -bottom-5 z-10 -mx-5 !-mb-5 px-5 py-3 flex justify-end gap-2 bg-panel border-t border-line; }
+
+  .badge { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap; }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
 }

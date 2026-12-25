@@ -1,6 +1,6 @@
 "use client";
 import { useMemo } from "react";
-import { Bell, Check, ChevronDown, Copy, HelpCircle, Link2, Lock, MessageCircle, Unlock, UserCheck, X } from "lucide-react";
+import { Bell, Check, ChevronDown, Copy, HelpCircle, Link2, Lock, MessageCircle, RefreshCw, Unlock, UserCheck, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAvailability } from "@/hooks/data";
 import { resetShareLink, setResponse, setAttended } from "@/lib/db/responses";
@@ -12,15 +12,20 @@ import { messageLabels } from "@/i18n/labels";
 import { useT, type MessageKey } from "@/i18n";
 import { copyText } from "@/lib/utils/clipboard";
 import { cn } from "@/lib/utils/cn";
-import { noticeProps, useNotice } from "@/hooks/useNotice";
+import { useNotice } from "@/hooks/useNotice";
+import { ask } from "@/components/ui/Confirm";
+import { SquadStrip } from "@/components/ui/SquadStrip";
+import { Toast } from "@/components/ui/Toast";
 import type { AvailabilityState, AvailabilityStatus, EventKind, Player, Response } from "@/types";
 
 const META: Record<AvailabilityState, { label: MessageKey; dot: string }> = {
-  yes: { label: "av.yes", dot: "bg-green-500" },
-  maybe: { label: "av.maybe", dot: "bg-amber-400" },
-  none: { label: "av.none", dot: "bg-pitch-500" },
-  no: { label: "av.no", dot: "bg-red-500" },
+  yes: { label: "av.yes", dot: "bg-yes" },
+  maybe: { label: "av.maybe", dot: "bg-maybe" },
+  none: { label: "av.none", dot: "bg-muted" },
+  no: { label: "av.no", dot: "bg-no" },
 };
+/** The chosen answer has its own colour; the other two stay quiet. */
+const PICKED: Record<AvailabilityStatus, string> = { yes: "bg-yes text-ink border-yes", maybe: "bg-maybe text-ink border-maybe", no: "bg-no text-ink border-no" };
 const ORDER: AvailabilityState[] = ["yes", "maybe", "none", "no"];
 
 interface Props {
@@ -37,6 +42,10 @@ interface Props {
   onOpenChange: () => void;
   /** Trainings: show "who came" toggles. */
   showAttendance?: boolean;
+  /** The home page already shows the squad strip above this panel. */
+  hideSummary?: boolean;
+  /** Room for two columns of players on a desktop. */
+  wide?: boolean;
 }
 
 export function AvailabilityPanel(p: Props) {
@@ -93,7 +102,7 @@ export function AvailabilityPanel(p: Props) {
   }
 
   async function replaceLink() {
-    if (!confirm(t("av.confirmNewLink"))) return;
+    if (!(await ask({ text: t("av.confirmNewLink"), action: t("av.newLink") }))) return;
     try { await resetShareLink(p.kind, p.eventId); p.onOpenChange(); ok(t("av.newLinkDone")); } catch (e) { fail(friendlyError(e)); }
   }
 
@@ -105,90 +114,86 @@ export function AvailabilityPanel(p: Props) {
 
   return (
     <section className="space-y-4" aria-label={t("tab.availability")}>
-      {/* Counts */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {ORDER.map((s) => (
-          <div key={s} className="surface-2 min-w-0 p-3 text-center">
-            <p className="text-2xl font-semibold tabular-nums">{summary[s].length}</p>
-            <p className="text-[11px] text-pitch-400 leading-tight break-words hyphens-auto">{t(META[s].label)}</p>
-          </div>
-        ))}
-      </div>
+      <Toast notice={notice} />
+      {!p.hideSummary && rows.length > 0 && <div className="surface p-4 sm:p-5"><SquadStrip rows={rows} /></div>}
 
       {/* Share */}
       {canManage && (
-        <div className="grid grid-cols-2 gap-2">
-          <button className="btn-primary flex items-center justify-center gap-2 py-3"
+        <div className="flex flex-col min-[420px]:flex-row gap-2">
+          <button className="btn-primary flex-1 !min-h-12"
             onClick={() => copy(buildInviteText({ kind: p.kind, title: p.title, date: p.startsAt, place: p.place, url, labels, locale }), t("av.copiedInvite"))}>
-            <Link2 className="w-4 h-4" />{t("av.copyLink")}
+            <Link2 className="w-4 h-4" aria-hidden />{t("av.copyLink")}
           </button>
-          <button className="surface-2 flex items-center justify-center gap-2 py-3 text-sm font-medium disabled:opacity-40"
-            disabled={missing.length === 0}
+          <button className="btn-secondary flex-1 !min-h-12" disabled={missing.length === 0}
             onClick={() => copy(buildReminderText({ title: p.title, date: p.startsAt, url, missing, labels, locale }), t("av.copiedReminder", { n: missing.length }))}>
-            <Bell className="w-4 h-4" />{t("av.copyReminder")}
+            <Bell className="w-4 h-4" aria-hidden />{t("av.copyReminder")}
           </button>
         </div>
       )}
-      <p role={noticeProps(notice).role} className={cn("text-xs min-h-4", noticeProps(notice).className)}>{notice?.text}</p>
 
       {/* Per player */}
-      <ul className="surface divide-y divide-white/5">
-        {rows.length === 0 && <li className="p-4 text-sm text-pitch-400">{t("av.addPlayers")}</li>}
+      {rows.length === 0 && <p className="surface p-4 text-sm text-soft">{t("av.addPlayers")}</p>}
+      {rows.length > 0 && <ul className={cn("surface overflow-hidden divide-y divide-line", p.wide && "lg:columns-2 lg:gap-0 lg:[column-rule:1px_solid_rgba(239,234,220,.12)]")}>
         {sortedRows.map(({ player, status }) => (
-            <li key={player.id} className="flex items-center gap-3 px-4 py-2.5">
-              <span className={cn("w-2.5 h-2.5 rounded-full shrink-0", META[status].dot)} aria-hidden />
-              <span className="flex-1 min-w-0 truncate text-sm">
+            <li key={player.id} className="flex items-center gap-2.5 sm:gap-3 pl-2.5 pr-2 sm:px-4 py-2 break-inside-avoid">
+              {/* The coloured button says the same; without buttons the dot does. */}
+              {(!canManage || p.locked) && <span className={cn("w-2.5 h-2.5 rounded-full shrink-0", META[status].dot)} aria-hidden />}
+              <span className="w-6 shrink-0 text-center font-display font-medium text-muted tabular-nums" aria-hidden>{player.number ?? ""}</span>
+              <span className="flex-1 min-w-0 text-[15px] leading-snug [overflow-wrap:anywhere]">
                 {player.name}
                 <span className="sr-only"> — {t(META[status].label)}</span>
               </span>
               {canManage && !p.locked && (
-                <span className="flex gap-1">
+                <span className="flex gap-1.5 shrink-0">
                   {(["yes", "maybe", "no"] as const).map((s) => {
                     const Icon = s === "yes" ? Check : s === "maybe" ? HelpCircle : X;
                     return (
-                      <button key={s} aria-label={t("av.mark", { name: player.name, status: t(META[s].label) })} aria-pressed={status === s}
+                      <button key={s} aria-label={t("av.mark", { name: player.name, status: t(META[s].label) })} aria-pressed={status === s} title={t(META[s].label)}
                         onClick={() => answer(player.id, s)}
-                        className={cn("w-10 h-10 rounded-lg flex items-center justify-center border transition-colors active:scale-95",
-                          status === s ? "bg-white text-black border-white" : "border-white/10 text-pitch-400 hover:text-white")}>
-                        <Icon className="w-4 h-4" />
+                        className={cn("w-10 h-10 rounded-[10px] flex items-center justify-center border transition-[background-color,border-color,color,transform] active:scale-95",
+                          status === s ? PICKED[s] : "border-line text-muted hover:text-chalk hover:border-chalk/35")}>
+                        <Icon className="w-[18px] h-[18px]" strokeWidth={2.25} aria-hidden />
                       </button>
                     );
                   })}
                 </span>
               )}
               {p.showAttendance && canManage && (
-                <label className="flex items-center gap-1.5 text-xs text-pitch-400 pl-2">
-                  <input type="checkbox" className="w-4 h-4 accent-white" checked={attended.has(player.id)} onChange={() => toggleAttended(player.id)} />
+                <label className="flex items-center gap-2 min-h-10 text-[13px] text-soft pl-1 cursor-pointer">
+                  <input type="checkbox" className="check" checked={attended.has(player.id)} onChange={() => toggleAttended(player.id)} />
                   {t("av.came")}
                 </label>
               )}
             </li>
           ))}
-      </ul>
+      </ul>}
 
       {canManage && !p.locked && (
-        <button onClick={toggleOpen} className="btn-ghost flex items-center gap-2">
-          {closed ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
-          {closed ? t("av.reopen") : t("av.close")}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={toggleOpen} className="btn-secondary">
+            {closed ? <Unlock className="w-4 h-4" aria-hidden /> : <Lock className="w-4 h-4" aria-hidden />}
+            {closed ? t("av.reopen") : t("av.close")}
+          </button>
+          <button className="btn-ghost" onClick={replaceLink}><RefreshCw className="w-4 h-4" aria-hidden />{t("av.newLink")}</button>
+        </div>
       )}
       {canManage && !p.locked && activePlayers.length > 0 && (
         <details className="surface group">
-          <summary className="flex items-center gap-2 px-4 py-3 text-sm cursor-pointer list-none select-none">
-            <UserCheck className="w-4 h-4 text-pitch-400" />
+          <summary className="flex items-center gap-2.5 px-4 min-h-12 text-sm font-semibold cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+            <UserCheck className="w-4 h-4 text-muted" />
             <span className="flex-1">{t("av.personal")}</span>
-            <ChevronDown className="w-4 h-4 text-pitch-500 transition-transform group-open:rotate-180" />
+            <ChevronDown className="w-4 h-4 text-muted transition-transform group-open:rotate-180" />
           </summary>
-          <div className="px-4 pb-4 space-y-3 border-t border-white/5 pt-3">
-            <p className="text-xs text-pitch-400">{t("av.personalHelp")}</p>
-            <button className="btn-primary w-full py-2.5 text-sm flex items-center justify-center gap-2"
+          <div className="px-4 pb-4 space-y-3 border-t border-line pt-4">
+            <p className="text-sm text-soft">{t("av.personalHelp")}</p>
+            <button className="btn-secondary w-full"
               onClick={() => copy(buildPersonalLinksText({
                 title: p.title, date: p.startsAt, locale,
                 entries: activePlayers.map((x) => ({ name: x.name, url: personalUrl(x) })),
               }), t("av.copiedPersonal", { n: activePlayers.length }))}>
               <Copy className="w-4 h-4" />{t("av.copyAllPersonal")}
             </button>
-            <ul className="divide-y divide-white/5">
+            <ul className="divide-y divide-line">
               {activePlayers.map((x) => {
                 const text = buildInviteText({ kind: p.kind, title: p.title, date: p.startsAt, place: p.place, url: personalUrl(x), labels, locale });
                 const wa = whatsappUrl(x.phone, text);
@@ -197,13 +202,13 @@ export function AvailabilityPanel(p: Props) {
                     <span className="flex-1 min-w-0 truncate text-sm">{x.name}</span>
                     {wa && (
                       <a href={wa} target="_blank" rel="noopener noreferrer" aria-label={t("av.whatsapp", { name: x.name })}
-                        className="w-10 h-10 rounded-lg border border-white/10 flex items-center justify-center text-pitch-300 hover:text-white">
+                        className="btn-icon border border-line">
                         <MessageCircle className="w-4 h-4" />
                       </a>
                     )}
                     <button aria-label={t("av.copyOne", { name: x.name })}
                       onClick={() => copy(text, t("av.copiedOne", { name: x.name }))}
-                      className="w-10 h-10 rounded-lg border border-white/10 flex items-center justify-center text-pitch-300 hover:text-white">
+                      className="btn-icon border border-line">
                       <Link2 className="w-4 h-4" />
                     </button>
                   </li>
@@ -214,12 +219,9 @@ export function AvailabilityPanel(p: Props) {
         </details>
       )}
       {url && (
-        <button className="text-xs text-pitch-500 flex items-center gap-1.5 break-all text-left" onClick={() => copy(url, t("c.copied"))}>
-          <Copy className="w-3 h-3 shrink-0" />{url}
+        <button className="flex items-start gap-2 text-[13px] text-muted hover:text-chalk break-all text-left" onClick={() => copy(url, t("c.copied"))}>
+          <Copy className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden />{url}
         </button>
-      )}
-      {canManage && !p.locked && (
-        <button className="text-xs text-pitch-500 underline" onClick={replaceLink}>{t("av.newLink")}</button>
       )}
     </section>
   );

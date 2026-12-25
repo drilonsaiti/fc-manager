@@ -4,10 +4,13 @@ import { Pencil, Plus, Users } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePlayers } from "@/hooks/data";
 import { addPlayer, erasePlayer, resetPlayerCodes, updatePlayer, type PlayerInput } from "@/lib/db/players";
-import { noticeProps, useNotice } from "@/hooks/useNotice";
+import { useNotice } from "@/hooks/useNotice";
 import { friendlyError } from "@/lib/db/util";
 import { PlayerForm } from "@/components/forms/PlayerForm";
+import { ask } from "@/components/ui/Confirm";
 import { Modal } from "@/components/ui/Modal";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Toast } from "@/components/ui/Toast";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ListSkeleton } from "@/components/ui/LoadingSpinner";
 import { trDyn, useT } from "@/i18n";
@@ -19,7 +22,6 @@ export default function PlayersPage() {
   const { players, loading, mutate } = usePlayers(team?.id);
   const [editing, setEditing] = useState<Player | "new" | null>(null);
   const [showInactive, setShowInactive] = useState(false);
-  const [error, setError] = useState("");
   const { notice, ok, fail } = useNotice();
 
   if (loading) return <ListSkeleton />;
@@ -35,68 +37,73 @@ export default function PlayersPage() {
   }
 
   async function setActive(p: Player, activeNow: boolean) {
-    try { await updatePlayer(p.id, { active: activeNow }); await mutate(); } catch (e) { setError(friendlyError(e)); }
+    try { await updatePlayer(p.id, { active: activeNow }); await mutate(); } catch (e) { fail(friendlyError(e)); }
   }
 
   async function newLink(p: Player) {
-    if (!team || !confirm(t("p.confirmNewLink", { name: p.name }))) return;
+    if (!team || !(await ask({ text: t("p.confirmNewLink", { name: p.name }), action: t("p.newLink") }))) return;
     try { await resetPlayerCodes(team.id, p.id); await mutate(); ok(t("p.newLinkDone")); } catch (e) { fail(friendlyError(e)); }
     setEditing(null);
   }
 
   async function erase(p: Player) {
-    if (!team || !confirm(t("p.confirmErase", { name: p.name }))) return;
+    if (!team || !(await ask({ text: t("p.confirmErase", { name: p.name }), action: t("p.erase"), danger: true }))) return;
     try { await erasePlayer(team.id, p.id, t("p.erasedName")); await mutate(); ok(t("p.eraseDone")); } catch (e) { fail(friendlyError(e)); }
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-3xl tracking-wide">{t("p.title")} <span className="text-pitch-500 text-xl">{active.length}</span></h1>
-        {canManage && <button className="btn-primary flex items-center gap-1.5" onClick={() => setEditing("new")}><Plus className="w-4 h-4" />{t("p.add")}</button>}
-      </div>
-      <p className="text-xs text-pitch-500">{t("p.note")}</p>
-      {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
-      {notice && <p role={noticeProps(notice).role} className={`text-sm ${noticeProps(notice).className}`}>{notice.text}</p>}
+    <div className="space-y-6">
+      <Toast notice={notice} />
+      <PageHeader title={t("p.title")} count={active.length} sub={t("p.note")}
+        actions={canManage && <button className="btn-primary" onClick={() => setEditing("new")}><Plus className="w-4 h-4" aria-hidden />{t("p.add")}</button>} />
 
       {active.length === 0 && (
         <EmptyState icon={Users} title={t("p.empty")} description={t("p.emptyHelp")}
           action={canManage ? <button className="btn-primary" onClick={() => setEditing("new")}>{t("p.addFirst")}</button> : undefined} />
       )}
 
-      <ul className="surface divide-y divide-white/5">
-        {active.map((p) => (
-          <li key={p.id} className="flex items-center gap-3 px-4 py-3">
-            <span className="w-7 text-center text-pitch-500 tabular-nums text-sm">{p.number ?? "–"}</span>
-            <div className="flex-1 min-w-0">
-              <p className="truncate text-sm font-medium">{p.name}</p>
-              {p.positions[0] && (
-                <p className="text-xs text-pitch-500 truncate">
-                  {trDyn(`pos.${p.positions[0]}`, p.positions[0])}
-                  {p.positions.length > 1 && <span className="text-pitch-600"> · {p.positions.slice(1).map((x) => trDyn(`pos.${x}`, x)).join(", ")}</span>}
-                </p>
-              )}
-            </div>
-            {canManage && (
-              <button aria-label={t("p.editAria", { name: p.name })} className="p-2 text-pitch-400 hover:text-white" onClick={() => setEditing(p)}><Pencil className="w-4 h-4" /></button>
-            )}
-          </li>
-        ))}
+      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {active.map((p) => {
+          const body = (
+            <>
+              <span className="w-12 shrink-0 text-center font-display font-semibold text-[28px] leading-none tabular-nums text-chalk">{p.number ?? <span className="text-muted">–</span>}</span>
+              <span className="flex-1 min-w-0">
+                <span className="block font-semibold text-[15px] leading-snug [overflow-wrap:anywhere]">{p.name}</span>
+                {p.positions[0] && (
+                  <span className="block mt-0.5 text-[13px] leading-snug text-soft">
+                    {trDyn(`pos.${p.positions[0]}`, p.positions[0])}
+                    {p.positions.length > 1 && <span className="text-muted">, {p.positions.slice(1).map((x) => trDyn(`pos.${x}`, x)).join(", ")}</span>}
+                  </span>
+                )}
+              </span>
+            </>
+          );
+          const box = "surface w-full h-full flex items-center gap-2 pr-3 py-3 min-h-[4.25rem] text-left";
+          return (
+            <li key={p.id}>
+              {canManage ? (
+                <button aria-label={t("p.editAria", { name: p.name })} onClick={() => setEditing(p)} className={`${box} group hover:border-chalk/30 transition-colors`}>
+                  {body}<Pencil className="w-4 h-4 shrink-0 text-muted group-hover:text-chalk" aria-hidden />
+                </button>
+              ) : <div className={box}>{body}</div>}
+            </li>
+          );
+        })}
       </ul>
 
       {inactive.length > 0 && (
         <div>
-          <button className="text-xs text-pitch-500 underline" onClick={() => setShowInactive((v) => !v)}>
+          <button className="btn-ghost -ml-4" aria-expanded={showInactive} onClick={() => setShowInactive((v) => !v)}>
             {showInactive ? t("p.hideArchived", { n: inactive.length }) : t("p.showArchived", { n: inactive.length })}
           </button>
           {showInactive && (
-            <ul className="surface divide-y divide-white/5 mt-2">
+            <ul className="surface divide-y divide-line mt-2">
               {inactive.map((p) => (
-                <li key={p.id} className="flex items-center gap-3 px-4 py-3 text-pitch-400">
-                  <span className="flex-1 text-sm truncate">{p.name}</span>
+                <li key={p.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-4 pr-2 py-2">
+                  <span className="flex-1 min-w-40 text-sm text-soft">{p.name}</span>
                   {canManage && <button className="btn-ghost" onClick={() => setActive(p, true)}>{t("c.restore")}</button>}
                   {canManage && (p.phone !== null || p.name !== t("p.erasedName")) && (
-                    <button className="btn-ghost !text-red-400" onClick={() => erase(p)}>{t("p.erase")}</button>
+                    <button className="btn-ghost !text-no" onClick={() => erase(p)}>{t("p.erase")}</button>
                   )}
                 </li>
               ))}
@@ -107,17 +114,14 @@ export default function PlayersPage() {
 
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === "new" ? t("p.addTitle") : t("p.editTitle")}>
         {editing && (
-          <>
-            <PlayerForm initial={editing === "new" ? undefined : editing} onCancel={() => setEditing(null)} onSubmit={save} />
+          <PlayerForm initial={editing === "new" ? undefined : editing} onCancel={() => setEditing(null)} onSubmit={save}>
             {editing !== "new" && (
-              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
-                <button className="text-xs text-pitch-300 underline" onClick={() => newLink(editing)}>{t("p.newLink")}</button>
-                <button className="text-xs text-red-400 underline" onClick={async () => { await setActive(editing, false); setEditing(null); }}>
-                  {t("p.archive")}
-                </button>
+              <div className="pt-4 border-t border-line flex flex-wrap gap-2">
+                <button type="button" className="btn-secondary" onClick={() => newLink(editing)}>{t("p.newLink")}</button>
+                <button type="button" className="btn-danger" onClick={async () => { await setActive(editing, false); setEditing(null); }}>{t("p.archive")}</button>
               </div>
             )}
-          </>
+          </PlayerForm>
         )}
       </Modal>
     </div>
