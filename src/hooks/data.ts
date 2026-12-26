@@ -1,7 +1,7 @@
 "use client";
 import useSWR, { useSWRConfig } from "swr";
 import { useCallback, useMemo } from "react";
-import { listPlayers } from "@/lib/db/players";
+import { listAbsences, listPlayers } from "@/lib/db/players";
 import { getMatch, listMatches } from "@/lib/db/matches";
 import { listTrainings } from "@/lib/db/trainings";
 import { listResponses } from "@/lib/db/responses";
@@ -32,6 +32,13 @@ export function usePlayers(teamId: string | undefined) {
   const { userId } = useAuth();
   const r = useSWR(userId && teamId ? ["players", userId, teamId] : null, () => listPlayers(teamId!), opts);
   return { players: r.data ?? [], loading: !r.data && !r.error, error: r.error, mutate: r.mutate };
+}
+
+/** Dates away, now and later. */
+export function useAbsences(teamId: string | undefined) {
+  const { userId } = useAuth();
+  const r = useSWR(userId && teamId ? ["absences", userId, teamId] : null, () => listAbsences(teamId!), opts);
+  return { absences: r.data ?? [], mutate: r.mutate };
 }
 
 export function useMatches(teamId: string | undefined, seasonId: string | undefined) {

@@ -24,3 +24,19 @@ export function defaultKickoff(): Date {
 export function shortDate(d: Date, locale = getLocale()): string {
   return `${formatDay(d, locale)} · ${formatTime(d)}`;
 }
+
+/** Value for <input type="date"> in the user's own time zone. */
+export const toDateInput = (d: Date): string => toLocalInput(d).slice(0, 10);
+
+/**
+ * Whole days, from the first to the last one, as two moments: midnight at the start and midnight
+ * after the last day, on this person's clock. Null when a date is missing, the days are the wrong
+ * way round, or they are already over.
+ */
+export function wholeDays(from: string, to: string, now = new Date()): { start: Date; end: Date } | null {
+  const read = (v: string) => { const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? [Number(m[1]), Number(m[2]) - 1, Number(m[3])] as const : null; };
+  const a = read(from), b = read(to);
+  if (!a || !b) return null;
+  const start = new Date(...a), end = new Date(b[0], b[1], b[2] + 1);
+  return end > start && end > now ? { start, end } : null;
+}

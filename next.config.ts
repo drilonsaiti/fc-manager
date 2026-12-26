@@ -51,6 +51,9 @@ const nextConfig: NextConfig = {
       // They also list the squad's names, so search engines must never index one that leaks.
       // (noindex only works if crawlers may fetch the page, so /a/ is not blocked in robots.txt.)
       { source: "/a/:token*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }, noIndex] },
+      { source: "/me", headers: [{ key: "Referrer-Policy", value: "no-referrer" }, noIndex] },
+      // Browsers must always ask for the newest version of the reminder script.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
       // The signed-in app and the API have nothing for search engines either.
       ...["api", "login", "dashboard", "matches", "players", "trainings", "challenges", "stats", "settings"]
         .map((section) => ({ source: `/${section}/:path*`, headers: [noIndex] })),

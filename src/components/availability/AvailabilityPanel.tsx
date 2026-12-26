@@ -1,13 +1,13 @@
 "use client";
 import { useMemo } from "react";
-import { Bell, Check, ChevronDown, Copy, HelpCircle, Link2, Lock, MessageCircle, RefreshCw, Unlock, UserCheck, X } from "lucide-react";
+import { Bell, Check, CheckCheck, ChevronDown, Copy, HelpCircle, Link2, Lock, MessageCircle, Plane, RefreshCw, Unlock, UserCheck, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAvailability } from "@/hooks/data";
-import { resetShareLink, setResponse, setAttended } from "@/lib/db/responses";
+import { resetShareLink, setResponse, setAttended, setAttendedAll } from "@/lib/db/responses";
 import { setResponsesOpen as setMatchOpen } from "@/lib/db/matches";
 import { setTrainingResponsesOpen } from "@/lib/db/trainings";
 import { friendlyError } from "@/lib/db/util";
-import { buildInviteText, buildPersonalLinksText, buildPersonalUrl, buildReminderText, buildShareUrl, whatsappUrl } from "@/features/availability/logic";
+import { buildInviteText, buildPersonalLinksText, buildPersonalUrl, buildReminderText, buildShareUrl, needsPrefix, whatsappUrl } from "@/features/availability/logic";
 import { messageLabels } from "@/i18n/labels";
 import { useT, type MessageKey } from "@/i18n";
 import { copyText } from "@/lib/utils/clipboard";
@@ -55,6 +55,7 @@ export function AvailabilityPanel(p: Props) {
   const { notice, ok, fail } = useNotice(2500);
   const url = typeof window === "undefined" ? "" : buildShareUrl(window.location.origin, p.shareToken);
   const attended = useMemo(() => new Set(responses.filter((r) => r.attended).map((r) => r.playerId)), [responses]);
+  const away = useMemo(() => new Set(responses.filter((r) => r.away).map((r) => r.playerId)), [responses]);
   const sortedRows = useMemo(
     () => [...rows].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || a.player.name.localeCompare(b.player.name)),
     [rows],
@@ -84,13 +85,19 @@ export function AvailabilityPanel(p: Props) {
 
   function answer(playerId: string, status: AvailabilityStatus) {
     if (!team) return;
-    return optimistic((l) => upsert(l, playerId, { status }), () => setResponse(p.kind, p.eventId, team.id, playerId, status));
+    return optimistic((l) => upsert(l, playerId, { status, away: false }), () => setResponse(p.kind, p.eventId, team.id, playerId, status));
   }
 
   function toggleAttended(playerId: string) {
     if (!team) return;
     const next = !attended.has(playerId);
     return optimistic((l) => upsert(l, playerId, { attended: next }), () => setAttended(p.eventId, team.id, playerId, next));
+  }
+
+  const cameLikely = p.showAttendance ? summary.yes.map((r) => r.player.id).filter((id) => !attended.has(id)) : [];
+  function everyoneCame() {
+    if (!team) return;
+    return optimistic((l) => cameLikely.reduce((list, id) => upsert(list, id, { attended: true }), l), () => setAttendedAll(p.eventId, team.id, cameLikely));
   }
 
   async function toggleOpen() {
@@ -131,6 +138,10 @@ export function AvailabilityPanel(p: Props) {
         </div>
       )}
 
+      {canManage && cameLikely.length > 0 && (
+        <button className="btn-secondary w-full" onClick={everyoneCame}><CheckCheck className="w-4 h-4" aria-hidden />{t("av.everyoneCame")}</button>
+      )}
+
       {/* Per player */}
       {rows.length === 0 && <p className="surface p-4 text-sm text-soft">{t("av.addPlayers")}</p>}
       {rows.length > 0 && <ul className={cn("surface overflow-hidden divide-y divide-line", p.wide && "lg:columns-2 lg:gap-0 lg:[column-rule:1px_solid_rgba(239,234,220,.12)]")}>
@@ -142,6 +153,7 @@ export function AvailabilityPanel(p: Props) {
               <span className="flex-1 min-w-0 text-[15px] leading-snug [overflow-wrap:anywhere]">
                 {player.name}
                 <span className="sr-only"> — {t(META[status].label)}</span>
+                {away.has(player.id) && <span className="ml-2 inline-flex items-center gap-1 text-[13px] text-soft align-baseline"><Plane className="w-3 h-3" aria-hidden />{t("av.away")}</span>}
               </span>
               {canManage && !p.locked && (
                 <span className="flex gap-1.5 shrink-0">
@@ -193,10 +205,11 @@ export function AvailabilityPanel(p: Props) {
               }), t("av.copiedPersonal", { n: activePlayers.length }))}>
               <Copy className="w-4 h-4" />{t("av.copyAllPersonal")}
             </button>
+            {!team?.phonePrefix && activePlayers.some((x) => needsPrefix(x.phone)) && <p className="text-[13px] text-soft">{t("av.waPrefix")}</p>}
             <ul className="divide-y divide-line">
               {activePlayers.map((x) => {
                 const text = buildInviteText({ kind: p.kind, title: p.title, date: p.startsAt, place: p.place, url: personalUrl(x), labels, locale });
-                const wa = whatsappUrl(x.phone, text);
+                const wa = whatsappUrl(x.phone, text, team?.phonePrefix);
                 return (
                   <li key={x.id} className="flex items-center gap-2 py-1.5">
                     <span className="flex-1 min-w-0 truncate text-sm">{x.name}</span>

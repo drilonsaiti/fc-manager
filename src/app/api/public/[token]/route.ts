@@ -1,6 +1,7 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import { serviceClient } from "@/lib/supabase/server";
 import { logFailure } from "@/lib/public/log";
+import { deliverDue, vapid } from "@/lib/push/send";
 import { clientIp, isCode, isToken, originAllowed, validateSubmission, visitorKey } from "@/lib/public/validate";
 
 export const dynamic = "force-dynamic";
@@ -63,7 +64,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     });
     if (error) { logFailure("public_submit_response", error); return json({ error: "server" }, 500); }
     const result = data as { ok?: boolean; error?: string };
-    if (result.ok) return json({ ok: true });
+    if (result.ok) {
+      // Somebody who had said yes drops out: tell the coach now, after the player has their answer.
+      if (verdict.status !== "yes" && vapid()) after(() => deliverDue());
+      return json({ ok: true });
+    }
     switch (result.error) {
       case "bad_player": case "bad_status": return json({ error: "bad_request" }, 400);
       case "closed": return json({ error: "closed" }, 409);

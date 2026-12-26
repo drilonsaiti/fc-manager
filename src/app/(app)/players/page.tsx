@@ -1,25 +1,39 @@
 "use client";
-import { useState } from "react";
-import { Pencil, Plus, Users } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link2, ListPlus, Pencil, Plane, Plus, Users } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { usePlayers } from "@/hooks/data";
-import { addPlayer, erasePlayer, resetPlayerCodes, updatePlayer, type PlayerInput } from "@/lib/db/players";
+import { useAbsences, useInvalidate, usePlayers } from "@/hooks/data";
+import { addAbsence, addPlayer, addPlayers, erasePlayer, removeAbsence, resetPlayerCodes, updatePlayer, type PlayerInput } from "@/lib/db/players";
+import { useHash } from "@/hooks/useHash";
 import { useNotice } from "@/hooks/useNotice";
 import { friendlyError } from "@/lib/db/util";
 import { PlayerForm } from "@/components/forms/PlayerForm";
+import { AbsenceEditor } from "@/components/squad/AbsenceEditor";
+import { AddSeveral } from "@/components/squad/AddSeveral";
+import { PlayerPages } from "@/components/squad/PlayerPages";
 import { ask } from "@/components/ui/Confirm";
+import { Menu } from "@/components/ui/Menu";
 import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Toast } from "@/components/ui/Toast";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ListSkeleton } from "@/components/ui/LoadingSpinner";
+import { formatSpan } from "@/i18n/dates";
+import { copyText } from "@/lib/utils/clipboard";
 import { trDyn, useT } from "@/i18n";
-import type { Player } from "@/types";
+import type { Absence, Player } from "@/types";
 
 export default function PlayersPage() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const { team, canManage } = useAuth();
   const { players, loading, mutate } = usePlayers(team?.id);
+  const { absences, mutate: mutateAbsences } = useAbsences(team?.id);
+  const invalidate = useInvalidate();
+  // "#pages": the to-do list on Home leads straight to this dialog.
+  const hash = useHash();
+  const [opened, setDialog] = useState<"many" | "pages" | null>();
+  const dialog = opened === undefined ? (hash === "pages" ? "pages" : null) : opened;
+  const names = useMemo(() => players.map((p) => p.name), [players]);
   const [editing, setEditing] = useState<Player | "new" | null>(null);
   const [showInactive, setShowInactive] = useState(false);
   const { notice, ok, fail } = useNotice();
@@ -40,6 +54,10 @@ export default function PlayersPage() {
     try { await updatePlayer(p.id, { active: activeNow }); await mutate(); } catch (e) { fail(friendlyError(e)); }
   }
 
+  /** Absences answer matches and trainings by themselves, so those lists are out of date as well. */
+  const absencesChanged = async () => { await mutateAbsences(); await invalidate("responses"); };
+  const awayNow = (p: Player): Absence | undefined => absences.find((a) => a.playerId === p.id);
+
   async function newLink(p: Player) {
     if (!team || !(await ask({ text: t("p.confirmNewLink", { name: p.name }), action: t("p.newLink") }))) return;
     try { await resetPlayerCodes(team.id, p.id); await mutate(); ok(t("p.newLinkDone")); } catch (e) { fail(friendlyError(e)); }
@@ -55,15 +73,31 @@ export default function PlayersPage() {
     <div className="space-y-6">
       <Toast notice={notice} />
       <PageHeader title={t("p.title")} count={active.length} sub={t("p.note")}
-        actions={canManage && <button className="btn-primary" onClick={() => setEditing("new")}><Plus className="w-4 h-4" aria-hidden />{t("p.add")}</button>} />
+        actions={canManage && (
+          <>
+            {active.length > 0 && <button className="btn-secondary max-md:hidden" onClick={() => setDialog("pages")}><Link2 className="w-4 h-4" aria-hidden />{t("p.pages")}</button>}
+            {active.length > 0 && <button className="btn-secondary max-md:hidden" onClick={() => setDialog("many")}><ListPlus className="w-4 h-4" aria-hidden />{t("p.many")}</button>}
+            <button className="btn-primary" onClick={() => setEditing("new")}><Plus className="w-4 h-4" aria-hidden />{t("p.add")}</button>
+            {/* A phone has room for one button and the menu. */}
+            {active.length > 0 && (
+              <div className="md:hidden">
+                <Menu label={t("c.more")} items={[
+                  { label: t("p.pages"), icon: Link2, onSelect: () => setDialog("pages") },
+                  { label: t("p.many"), icon: ListPlus, onSelect: () => setDialog("many") },
+                ]} />
+              </div>
+            )}
+          </>
+        )} />
 
       {active.length === 0 && (
         <EmptyState icon={Users} title={t("p.empty")} description={t("p.emptyHelp")}
-          action={canManage ? <button className="btn-primary" onClick={() => setEditing("new")}>{t("p.addFirst")}</button> : undefined} />
+          action={canManage ? <button className="btn-secondary" onClick={() => setDialog("many")}><ListPlus className="w-4 h-4" aria-hidden />{t("p.many")}</button> : undefined} />
       )}
 
       <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {active.map((p) => {
+          const away = awayNow(p);
           const body = (
             <>
               <span className="w-12 shrink-0 text-center font-display font-semibold text-[28px] leading-none tabular-nums text-chalk">{p.number ?? <span className="text-muted">–</span>}</span>
@@ -75,6 +109,7 @@ export default function PlayersPage() {
                     {p.positions.length > 1 && <span className="text-muted">, {p.positions.slice(1).map((x) => trDyn(`pos.${x}`, x)).join(", ")}</span>}
                   </span>
                 )}
+                {away && <span className="mt-0.5 text-[13px] leading-snug text-maybe flex items-center gap-1.5"><Plane className="w-3.5 h-3.5 shrink-0" aria-hidden />{t("p.away", { dates: formatSpan(away.startsAt, away.endsAt, locale) })}</span>}
               </span>
             </>
           );
@@ -115,6 +150,14 @@ export default function PlayersPage() {
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === "new" ? t("p.addTitle") : t("p.editTitle")}>
         {editing && (
           <PlayerForm initial={editing === "new" ? undefined : editing} onCancel={() => setEditing(null)} onSubmit={save}>
+            {editing !== "new" && team && (
+              <div className="pt-4 border-t border-line space-y-2">
+                <p className="text-[13px] font-medium text-soft">{t("me.away")}</p>
+                <AbsenceEditor absences={absences.filter((a) => a.playerId === editing.id)}
+                  onAdd={async (start, end, note) => { try { await addAbsence(team.id, editing.id, start, end, note); await absencesChanged(); return null; } catch (e) { return friendlyError(e, t("f.errSave")); } }}
+                  onRemove={async (id) => { try { await removeAbsence(id); await absencesChanged(); } catch (e) { fail(friendlyError(e)); } }} />
+              </div>
+            )}
             {editing !== "new" && (
               <div className="pt-4 border-t border-line flex flex-wrap gap-2">
                 <button type="button" className="btn-secondary" onClick={() => newLink(editing)}>{t("p.newLink")}</button>
@@ -123,6 +166,14 @@ export default function PlayersPage() {
             )}
           </PlayerForm>
         )}
+      </Modal>
+      <Modal open={dialog === "many"} onClose={() => setDialog(null)} title={t("p.many")}>
+        {team && <AddSeveral existing={names} onCancel={() => setDialog(null)} onSubmit={async (list) => {
+          await addPlayers(team.id, list); await mutate(); setDialog(null); ok(t("p.manyDone", { n: list.length }));
+        }} />}
+      </Modal>
+      <Modal open={dialog === "pages"} onClose={() => { setDialog(null); if (window.location.hash) window.history.replaceState(window.history.state, "", window.location.pathname); }} title={t("p.pages")}>
+        {team && <PlayerPages team={team} players={active} onCopy={async (text, done) => { if (await copyText(text)) ok(done); else fail(t("c.copyFail")); }} />}
       </Modal>
     </div>
   );

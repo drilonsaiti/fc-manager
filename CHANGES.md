@@ -1,3 +1,38 @@
+# Player pages and automation (December 2026)
+
+## Do these before deploying
+1. **Supabase SQL editor:** run `supabase/migrations/0010_player_page_and_automation.sql` once, then deploy. The version that is live now keeps working after it. (Deployed the code first by mistake? The app stays up; the new parts start working once the file has run.)
+2. `npm install` (one new package, `web-push`).
+3. *(Optional)* **Reminders:** see "Reminders" in the README. Without the keys nothing about them is shown.
+
+## New for players
+- **One page for the whole season** (`/me#k=<code>`): all matches and trainings, own matches, goals, assists and training attendance, latest results. Works for a player in several clubs. The links are under Squad → Player pages.
+- **I'm away:** everything between two dates is answered "no", also matches and trainings added later. An answer the player or the coach gives always wins; removing the dates takes back only the automatic answers.
+- **Calendar** that updates itself, and **reminders** (optional).
+
+## New for coaches and staff
+- **To do** on the home page: answers missing, no lineup, result not entered, attendance missing.
+- **Trainings every week** on chosen days; change or delete one, or that one and all later ones.
+- **Add several players** by pasting a list. Names already in the squad are left out.
+- **Attendance** in one tap, **dates away** per player, and **earlier matches** against the same opponent.
+
+## New for owners
+- **Leave a club**, **delete my account**. The only owner is told to name another one first.
+- **Country code** for WhatsApp: numbers starting with 0 used to open an error page there. They now get the code, or no button until one is set.
+- A declined challenge is open to other clubs again (it used to be stuck), and the declined club sees "Declined".
+
+## German, Italian and Turkish are complete
+- About 490 texts per language were still English (the whole coach area, matchday, reports, social posts, landing page). All 779 are translated now, and a test fails if one is forgotten.
+- Turkish speaks to everybody in the polite form; Italian says "società" for a club everywhere.
+- **Landing page:** the dots of Ü and İ are no longer cut off, long headlines and the language box fit on small phones, and it says six languages (it still said three).
+
+## Fixed on the way (both were in the live version)
+- **Signing up could end on "this account has no club yet"** although the club had just been created. On connections with 40 to 200 ms per request it hit 5 of 12 sign-ups; now 0 of 12.
+- **Switching clubs while a match page was open** switched straight back, so the next match went into the wrong club.
+
+## Tested with
+30 people in a real browser on a real Postgres: 10 owners, 10 coaches and staff, 10 players, in six languages, on phones from 320 px, tablets and desktops, each in a different situation (133 steps). Among them: a coach removed while he has the app open, a club deleted while someone is in it, answers closed a moment before the tap, no connection, a leaked link, a player in two clubs.
+
 # Design refresh (December 2026)
 
 No database change and no new environment variables. (`npm install` is needed: the fonts changed.)

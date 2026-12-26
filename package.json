@@ -21,13 +21,15 @@
     "next": "^16.5.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "swr": "^2.5.1"
+    "swr": "^2.5.1",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/web-push": "^3.6.4",
     "autoprefixer": "^10.4.20",
     "eslint": "^9",
     "eslint-config-next": "^16.5.3",

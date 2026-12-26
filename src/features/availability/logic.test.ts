@@ -87,7 +87,7 @@ describe("messages", () => {
   });
 });
 
-import { buildPersonalLinksText, buildPersonalUrl, whatsappUrl } from "./logic";
+import { buildHomeUrl, buildPersonalLinksText, buildPersonalUrl, needsPrefix, whatsappUrl } from "./logic";
 
 describe("personal links", () => {
   it("adds the player's code to the event link", () => {
@@ -102,5 +102,18 @@ describe("personal links", () => {
     expect(whatsappUrl("0038970123456", "x")).toContain("wa.me/38970123456");
     expect(whatsappUrl("12", "x")).toBeNull();
     expect(whatsappUrl(null, "x")).toBeNull();
+  });
+  it.each([
+    ["070 123 456", "389", "38970123456"], ["070/123-456", "389", "38970123456"], ["+41 (0)79 123 45 67", "389", "41791234567"],
+    ["0041 79 123 45 67", "389", "41791234567"], ["333 123 4567", "39", "393331234567"], ["38970123456", "389", "38970123456"],
+  ])("turns %s with country code %s into %s", (phone, prefix, want) => {
+    expect(whatsappUrl(phone, "x", prefix)).toBe(`https://wa.me/${want}?text=x`);
+  });
+  it("makes no broken link for a number without a country code", () => {
+    expect(whatsappUrl("070 123 456", "x")).toBeNull();
+    expect(["070 123 456", "0038970123456", "+389 70 123 456", null].map(needsPrefix)).toEqual([true, false, false, false]);
+  });
+  it("gives every player one page for everything", () => {
+    expect(buildHomeUrl("https://x.app/", "abc")).toBe("https://x.app/me#k=abc");
   });
 });

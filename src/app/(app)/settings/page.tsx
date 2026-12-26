@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronDown, Copy, Download, KeyRound, LogOut, Trash2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { createInvite, deleteInvite, deleteTeam, listInvites, listMembers, removeMember, renameTeam, setMemberRole, setStrictLinks, startSeason, updatePublicProfile, type Invite } from "@/lib/db/teams";
+import { createInvite, deleteInvite, deleteTeam, listInvites, listMembers, removeMember, renameTeam, setMemberRole, setPhonePrefix, setStrictLinks, startSeason, updatePublicProfile, type Invite } from "@/lib/db/teams";
 import { friendlyError } from "@/lib/db/util";
 import { exportTeam } from "@/lib/db/backup";
 import { resetPlayerCodes } from "@/lib/db/players";
@@ -14,6 +14,9 @@ import { cn } from "@/lib/utils/cn";
 import { useNotice } from "@/hooks/useNotice";
 import { copyText } from "@/lib/utils/clipboard";
 import { Badge } from "@/components/ui/Badge";
+import { CalendarSettings } from "@/components/settings/CalendarSettings";
+import { CoachReminders } from "@/components/settings/CoachReminders";
+import { LeaveAndDelete } from "@/components/settings/LeaveAndDelete";
 import { ask } from "@/components/ui/Confirm";
 import { Field } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -135,6 +138,7 @@ export default function SettingsPage() {
                 <span className="block text-sm text-soft mt-1">{t("s.strictHelp")}</span>
               </span>
             </label>
+            <PhonePrefix key={team.id} team={team} onSave={(prefix) => run(async () => { await setPhonePrefix(team.id, prefix); await reload(); }, t("s.saved"))} />
           </SettingsSection>
         )}
 
@@ -209,6 +213,9 @@ export default function SettingsPage() {
           )}
         </SettingsSection>
 
+        <CalendarSettings team={team} reload={reload} ok={ok} fail={fail} />
+        {userId && <CoachReminders key={team.id} teamId={team.id} userId={userId} fail={fail} />}
+
         {isOwner && (
           <SettingsSection title={t("s.data")}>
             <div className="surface divide-y divide-line">
@@ -227,6 +234,9 @@ export default function SettingsPage() {
           </SettingsSection>
         )}
 
+        {/* The only owner cannot leave (the database refuses it too): somebody has to look after the club. */}
+        <LeaveAndDelete canLeave={!isOwner || members.filter((m) => m.role === "owner").length > 1} fail={fail} />
+
         {isFounder && (
           <SettingsSection title={t("s.danger")} danger>
             <form onSubmit={removeClub} className="surface !border-no/35 p-4 space-y-4">
@@ -240,6 +250,26 @@ export default function SettingsPage() {
         )}
       </div>
     </div>
+  );
+}
+
+/** The country code for WhatsApp links to numbers that start with 0. */
+function PhonePrefix({ team, onSave }: { team: Team; onSave: (prefix: string) => Promise<void> }) {
+  const { t } = useT();
+  const [prefix, setPrefix] = useState(team.phonePrefix);
+  return (
+    <form className="surface p-4" onSubmit={(e) => { e.preventDefault(); void onSave(prefix); }}>
+      <label htmlFor="phone-prefix" className="block text-[15px] font-semibold">{t("s.phonePrefix")}</label>
+      <p id="phone-prefix-help" className="text-sm text-soft mt-1">{t("s.phonePrefixHelp")}</p>
+      <div className="mt-3 flex gap-2">
+        <span className="relative w-32">
+          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden>+</span>
+          <input id="phone-prefix" aria-describedby="phone-prefix-help" className="input-field !pl-7" inputMode="numeric" value={prefix} placeholder="389"
+            onChange={(e) => setPrefix(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 4))} />
+        </span>
+        <button className="btn-secondary shrink-0" disabled={prefix === team.phonePrefix}>{t("c.save")}</button>
+      </div>
+    </form>
   );
 }
 

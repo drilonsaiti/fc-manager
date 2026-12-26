@@ -10,6 +10,10 @@ export interface Team {
   publicSchedule: boolean; publicRosterCount: boolean; publicContact: boolean;
   /** The user who created the club. Other owners cannot demote or remove them. */
   createdBy: string | null;
+  /** Country code for WhatsApp ("389"); empty until an owner sets it. */
+  phonePrefix: string;
+  /** Opens the club's calendar (dates and places only). Null until migration 0010 has run. */
+  calendarToken: string | null;
 }
 
 export interface Member {
@@ -33,7 +37,12 @@ export interface Player {
   active: boolean;
   /** Private code that turns an event link into this player's personal link. Coaches only. */
   accessCode: string;
+  /** When the player last opened their own page; null = never. */
+  homeSeenAt: Date | null;
 }
+
+/** Dates on which a player is away. Matches and trainings in that time are answered "no" by the database. */
+export interface Absence { id: string; playerId: string; startsAt: Date; endsAt: Date; note: string }
 
 export type MatchStatus = "scheduled" | "live" | "final" | "cancelled";
 export type Competition = "league" | "cup" | "friendly" | "tournament";
@@ -75,6 +84,8 @@ export interface Training {
   notes: string | null;
   shareToken: string;
   responsesOpen: boolean;
+  /** Trainings created together as a weekly series share this id. */
+  seriesId: string | null;
 }
 export type TrainingKind = "fitness" | "technical" | "tactical" | "match_practice" | "other";
 
@@ -83,6 +94,8 @@ export interface Response {
   status: AvailabilityStatus | null;
   attended: boolean;
   updatedAt: Date;
+  /** The "no" comes from an absence, not from the player. */
+  away?: boolean;
 }
 
 export type LineupRole = "starter" | "bench";

@@ -13,7 +13,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Toast } from "@/components/ui/Toast";
 import type { Match, Player } from "@/types";
 
-/** A ready-to-paste post for Instagram / Facebook / the group chat, in any of the three languages. */
+/** A ready-to-paste post for Instagram / Facebook / the group chat, in any of the six languages. */
 export function PostModal({ match, players, teamName, onClose }: {
   match: Match; players: Player[]; teamName: string; onClose: () => void;
 }) {

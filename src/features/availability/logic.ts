@@ -122,8 +122,34 @@ export function buildPersonalLinksText(opts: {
   return [`⚽ ${opts.title} — ${formatKickoff(opts.date, opts.locale)}`, "", ...opts.entries.map((e) => `${e.name}: ${e.url}`)].join("\n");
 }
 
-/** WhatsApp deep link with a prefilled message; null when the phone number has no digits. */
-export function whatsappUrl(phone: string | null, text: string): string | null {
-  const digits = (phone ?? "").replace(/\D/g, "").replace(/^00/, "");
-  return digits.length >= 6 ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : null;
+/**
+ * WhatsApp deep link with a prefilled message. WhatsApp only understands numbers with a country
+ * code, so 070 123 456 needs the club's (`prefix`, "389"); without one it is null, because the link
+ * would open an error. Also null when the number has too few digits.
+ */
+export function whatsappUrl(phone: string | null, text: string, prefix = ""): string | null {
+  const raw = (phone ?? "").trim();
+  let digits = raw.replace(/\(0\)/, "").replace(/\D/g, "");
+  if (digits.length < 6) return null;
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  else if (!raw.startsWith("+") && digits.startsWith("0")) {
+    if (!prefix) return null;
+    digits = prefix + digits.slice(1);
+  } else if (prefix && !raw.startsWith("+") && digits.length <= 10 && !digits.startsWith(prefix)) {
+    digits = prefix + digits; // 333 123 4567 in Italy: no 0, but no country code either
+  }
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+/** The whole squad's own pages, one line per player, for the coach to send on. */
+export function buildHomeLinksText(team: string, entries: { name: string; url: string }[]): string {
+  return [`⚽ ${team}`, "", ...entries.map((e) => `${e.name}: ${e.url}`)].join("\n");
+}
+
+/** A number that only works on WhatsApp once the club's country code is known. */
+export const needsPrefix = (phone: string | null): boolean => /^0(?!0)/.test((phone ?? "").replace(/\D/g, "")) && !(phone ?? "").trim().startsWith("+");
+
+/** The player's own page. The code comes after "#", so it never reaches a server log. */
+export function buildHomeUrl(origin: string, code: string): string {
+  return `${origin.replace(/\/$/, "")}/me#k=${code}`;
 }

@@ -29,6 +29,14 @@ export async function listMatches(teamId: string, seasonId: string | null): Prom
   return rows.map(toMatch);
 }
 
+/** Finished matches against the same opponent in any season, newest first. The name is compared without capitals. */
+export async function listAgainst(teamId: string, opponent: string): Promise<Match[]> {
+  const exact = opponent.trim().replace(/[\\%_]/g, "\\$&"); // a name with % or _ in it is not a pattern
+  const rows = unwrap(await supabase().from("matches").select(COLUMNS).eq("team_id", teamId).eq("status", "final")
+    .ilike("opponent", exact).order("kickoff", { ascending: false }).limit(50)) as MatchRow[];
+  return rows.map(toMatch);
+}
+
 export async function getMatch(id: string): Promise<Match | null> {
   const rows = unwrap(await supabase().from("matches").select(COLUMNS).eq("id", id).limit(1)) as MatchRow[];
   return rows[0] ? toMatch(rows[0]) : null;

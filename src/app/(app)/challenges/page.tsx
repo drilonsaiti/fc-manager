@@ -30,6 +30,8 @@ interface RequestRow {
 interface Inbox { challenges: Challenge[]; requests: RequestRow[]; notifications: { id: string; kind: string; payload: Record<string, string>; readAt: string | null }[] }
 
 /** Colour of a status: waiting is quiet, agreed is green, over is red. */
+/** After a "no" the challenge is open again for others, but for this club the answer was no. */
+const outcome = (r: { status: string; challengeStatus: string }) => (r.status === "declined" || r.status === "cancelled" ? r.status : r.challengeStatus);
 const STATUS_TONE: Record<string, string> = { accepted: "maybe", confirmed: "yes", declined: "no", cancelled: "no" };
 
 export default function ChallengesPage() {
@@ -98,7 +100,7 @@ export default function ChallengesPage() {
           {outgoing.length > 0 && <Section title={t("admin.outgoing")}><ul className="surface divide-y divide-line">{outgoing.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3.5">
               <div className="flex-1 min-w-48"><p className="font-semibold text-[15px]">{line(r.format, r.startsAt)}</p><p className="mt-0.5 text-[13px] text-soft">{r.location}</p></div>
-              <Badge variant={STATUS_TONE[r.challengeStatus]}>{t(`admin.status.${r.challengeStatus}` as "admin.status.open")}</Badge>
+              <Badge variant={STATUS_TONE[outcome(r)]}>{t(`admin.status.${outcome(r)}` as "admin.status.open")}</Badge>
               {r.status === "requested" && <button className="btn-ghost" disabled={busy} onClick={() => action({ action: "cancel_request", requestId: r.id })}>{t("admin.cancel")}</button>}
               {r.status === "accepted" && r.challengeStatus === "accepted" && <button className="btn-primary" disabled={busy} onClick={() => action({ action: "confirm", requestId: r.id })}>{t("admin.confirm")}</button>}
             </li>))}</ul></Section>}

@@ -1,11 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Check, CheckCircle2, ChevronRight, HelpCircle, MapPin, X } from "lucide-react";
+import { CalendarDays, Check, CheckCircle2, ChevronRight, HelpCircle, MapPin, X } from "lucide-react";
 import { formatKickoff, publicHeading } from "@/features/availability/logic";
 import { useT, type MessageKey } from "@/i18n";
-import { LangSwitch } from "@/components/ui/LangSwitch";
+import { PlayerShell } from "@/components/public/PlayerShell";
 import { PageLoader } from "@/components/ui/LoadingSpinner";
+import { forgetMemory, readMemory, writeMemory } from "@/features/me/memory";
 import { cn } from "@/lib/utils/cn";
 import { readSecretParam, stripSecretParam } from "@/lib/utils/secretParam";
 import type { AvailabilityStatus, PublicEvent } from "@/types";
@@ -19,20 +21,6 @@ const OPTIONS: { status: AvailabilityStatus; label: MessageKey; icon: typeof Che
 ];
 
 const since = (t: number) => Date.now() - t;
-
-/** "Who am I" for a team, remembered on this phone only. A convenience, never proof of identity. */
-interface Remembered { id: string; code: string | null }
-const memKey = (teamId: string) => `fcm:me:${teamId}`;
-function readMemory(teamId: string): Remembered | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(memKey(teamId)) ?? "null") as Remembered | null;
-    return v && typeof v.id === "string" ? { id: v.id, code: typeof v.code === "string" ? v.code : null } : null;
-  } catch { return null; }
-}
-function writeMemory(teamId: string, v: Remembered): boolean {
-  try { localStorage.setItem(memKey(teamId), JSON.stringify(v)); return true; } catch { return false; }
-}
-function forgetMemory(teamId: string) { try { localStorage.removeItem(memKey(teamId)); } catch { /* ignore */ } }
 
 const savedKey = (kind: PublicEvent["kind"], s: AvailabilityStatus): MessageKey =>
   s === "yes" ? (kind === "match" ? "pub.savedYesMatch" : "pub.savedYesTraining") : s === "maybe" ? "pub.savedMaybe" : "pub.savedNo";
@@ -89,7 +77,7 @@ export default function PublicAvailabilityPage() {
           if (known.code && event.myStatus) setAnswer(event.myStatus);
           // The personal code is a secret: once this phone remembers it, take it out of the address
           // bar so it does not end up in screenshots, a re-shared link or the browser history.
-          if (writeMemory(event.teamId, known) && fromLink && known.code === fromLink) stripSecretParam("p");
+          if (writeMemory(event.teamId, { ...known, team: event.team }) && fromLink && known.code === fromLink) stripSecretParam("p");
         }
         setLoad({ state: "ready", event });
       } catch {
@@ -136,12 +124,12 @@ export default function PublicAvailabilityPage() {
   if (load.state === "loading") return <PageLoader />;
   if (load.state !== "ready") {
     return (
-      <Shell>
+      <PlayerShell>
         <h1 className="text-xl font-semibold mt-2">{load.state === "missing" ? t("pub.notFound") : t("pub.loadFail")}</h1>
         <p className="text-soft text-[15px] mt-2">
           {load.state === "missing" ? t("pub.notFoundHelp") : t("pub.loadFailHelp")}
         </p>
-      </Shell>
+      </PlayerShell>
     );
   }
 
@@ -154,7 +142,7 @@ export default function PublicAvailabilityPage() {
   const [hiBefore, hiAfter] = t("pub.hi", { name: "\u0000" }).split("\u0000");
 
   return (
-    <Shell head={
+    <PlayerShell head={
       <>
         <p className="text-sm font-semibold text-card">{event.team}</p>
         <h1 className="title text-4xl mt-1.5 [overflow-wrap:anywhere]">{heading}</h1>
@@ -214,26 +202,12 @@ export default function PublicAvailabilityPage() {
             {error && <p role="alert" className="mt-5 text-no text-[15px]">{error}</p>}
           </>
         )}
+        {code && <Link href={`/me#k=${code}`} className="btn-secondary w-full !min-h-12 mt-6"><CalendarDays className="w-4 h-4" aria-hidden />{t("pub.seeAll")}</Link>}
 
       {/* Honeypot: invisible to people, tempting to bots */}
       <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
         <label>Website<input tabIndex={-1} autoComplete="off" name="website" value={trap} onChange={(e) => setTrap(e.target.value)} /></label>
       </div>
-    </Shell>
-  );
-}
-
-/** Match on the pitch at the top, the question below: nothing else, because players open this between two other things. */
-function Shell({ head, children }: { head?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <main className="min-h-dvh bg-ground">
-      <div className="stripes border-b border-line">
-        <div className="max-w-md mx-auto px-5 pt-[calc(1rem+env(safe-area-inset-top))] pb-6">
-          <div className="flex items-center justify-between gap-3"><span className="font-display font-medium tracking-wide text-soft whitespace-nowrap">FC Manager</span><LangSwitch /></div>
-          {head && <div className="mt-7">{head}</div>}
-        </div>
-      </div>
-      <div className="relative max-w-md mx-auto px-5 py-6 pb-12">{children}</div>
-    </main>
+    </PlayerShell>
   );
 }

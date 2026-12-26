@@ -28,9 +28,10 @@ html.lenis, html.lenis body { height: auto; }
 /* ── reveal primitives ───────────────────────────── */
 .lp.js [data-r] { opacity: 0; transform: translateY(28px); transition: opacity 0.9s var(--ease), transform 0.9s var(--ease); transition-delay: var(--d); }
 .lp.js [data-r].in { opacity: 1; transform: none; }
-.lp .mask { display: block; overflow: hidden; padding-bottom: 0.1em; margin-bottom: -0.1em; }
+/* Room above for the dots of Ü and İ, and below for the tail of Ş; without it the mask cuts them off. */
+.lp .mask { display: block; overflow: hidden; padding-block: 0.22em 0.18em; margin-block: -0.22em -0.18em; }
 .lp .ln { display: block; }
-.lp.js [data-l] .ln { transform: translateY(112%); transition: transform 1.05s var(--ease); transition-delay: calc(var(--d) + var(--i, 0) * 110ms); }
+.lp.js [data-l] .ln { transform: translateY(calc(100% + 0.6em)); transition: transform 1.05s var(--ease); transition-delay: calc(var(--d) + var(--i, 0) * 110ms); }
 .lp.js [data-l].in .ln { transform: none; }
 
 /* ── loader ──────────────────────────────────────── */
@@ -216,6 +217,18 @@ html.lenis, html.lenis body { height: auto; }
 .lp-cta .plain { font-size: 0.9rem; text-decoration: underline; text-underline-offset: 4px; }
 .lp footer { padding: 1.5rem 0 calc(2rem + env(safe-area-inset-bottom)); font-size: 0.8rem; color: var(--muted); border-top: 1px solid rgba(13, 21, 16, 0.14); }
 .lp footer .wrap { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; justify-content: space-between; }
+
+/* Capitals with marks above and below (Ğ, İ, Ş, Ü) touch the next line at the tight default. */
+.lp .display:lang(de), .lp .display:lang(sq), .lp .display:lang(it), .lp .phrase:lang(de) { line-height: 1.04; }
+.lp .display:lang(tr), .lp .phrase:lang(tr) { line-height: 1.16; }
+/* Small phones: long words (REGISTRAZIONE, AUFSTELLUNG, соблекувална) must fit on one line. */
+@media (max-width: 399px) {
+  .lp-nav { gap: 0.75rem; }
+  .lp-brand { font-size: 1.35rem; letter-spacing: 0.03em; gap: 0.4rem; }
+  .lp h2.display { font-size: 12.4vw; }
+  .lp-cta h2.display { font-size: 15vw; }
+}
+@media (max-width: 339px) { .lp-nav { gap: 0.4rem; } .lp h2.display { font-size: 11vw; } .lp-brand { font-size: 1.1rem; } .lp-brand svg { width: 1.2rem; height: 1.2rem; } }
 
 @media (prefers-reduced-motion: reduce) {
   .lp.js [data-r], .lp.js [data-l] .ln { opacity: 1 !important; transform: none !important; transition: none !important; }

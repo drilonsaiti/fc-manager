@@ -6,6 +6,7 @@ const TABLES = [
   ["team_members", "user_id"], ["seasons", "id"], ["players", "id"], ["matches", "id"], ["lineups", "match_id"],
   ["lineup_entries", "match_id,player_id"], ["match_events", "id"], ["match_responses", "match_id,player_id"],
   ["player_match_stats", "match_id,player_id"], ["trainings", "id"], ["training_responses", "training_id,player_id"],
+  ["player_absences", "id"],
 ] as const;
 
 const PAGE = 1000;

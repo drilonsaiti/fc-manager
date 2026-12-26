@@ -1,13 +1,16 @@
 "use client";
 import { useState } from "react";
-import { ChevronDown, Dumbbell, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Dumbbell, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePlayers, useTrainings } from "@/hooks/data";
-import { createTraining, deleteTraining, updateTraining } from "@/lib/db/trainings";
+import { useHash } from "@/hooks/useHash";
+import { createTrainings, deleteTraining, deleteTrainings, updateTraining, updateTrainings } from "@/lib/db/trainings";
 import { friendlyError } from "@/lib/db/util";
 import { AvailabilityPanel } from "@/components/availability/AvailabilityPanel";
 import { TrainingForm } from "@/components/forms/TrainingForm";
 import { Modal } from "@/components/ui/Modal";
+import { shiftDates } from "@/features/trainings/repeat";
+import { announceChanges } from "@/lib/push/announce";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ListSkeleton } from "@/components/ui/LoadingSpinner";
 import { ask } from "@/components/ui/Confirm";
@@ -25,7 +28,11 @@ export default function TrainingsPage() {
   const { trainings, loading, mutate } = useTrainings(team?.id, season?.id);
   const { players } = usePlayers(team?.id);
   const [editing, setEditing] = useState<Training | "new" | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Training | null>(null);
+  // "#<id>": the to-do list on Home opens the training it is about, until something else is tapped.
+  const hash = useHash();
+  const [tapped, setOpenId] = useState<string | null>();
+  const openId = tapped === undefined ? hash : tapped;
   const [error, setError] = useState("");
   const [now] = useState(() => Date.now());
 
@@ -34,9 +41,17 @@ export default function TrainingsPage() {
   const upcoming = sorted.filter((x) => x.startsAt.getTime() >= now - 3 * 3600_000);
   const past = sorted.filter((x) => x.startsAt.getTime() < now - 3 * 3600_000).reverse();
 
-  async function remove(tr: Training) {
-    if (!(await ask({ text: t("tr.confirmDelete"), action: t("c.delete"), danger: true }))) return;
-    try { await deleteTraining(tr.id); setOpenId(null); await mutate(); } catch (e) { setError(friendlyError(e)); }
+  /** The later trainings of the same weekly series. */
+  const laterOf = (tr: Training) => (tr.seriesId ? sorted.filter((x) => x.seriesId === tr.seriesId && x.startsAt > tr.startsAt) : []);
+
+  async function remove(tr: Training, later: Training[] = []) {
+    setDeleting(null);
+    const n = later.length + 1;
+    if (!(await ask({ text: n > 1 ? t("tr.confirmDeleteAll", { n }) : t("tr.confirmDelete"), action: t("c.delete"), danger: true }))) return;
+    try {
+      if (n > 1) await deleteTrainings([tr.id, ...later.map((x) => x.id)]); else await deleteTraining(tr.id);
+      setOpenId(null); await mutate(); announceChanges();
+    } catch (e) { setError(friendlyError(e)); }
   }
 
   const renderItem = (tr: Training, past: boolean, next = false) => (
@@ -46,7 +61,8 @@ export default function TrainingsPage() {
         <DateTile date={tr.startsAt} tone={next ? "next" : "quiet"} />
         <span className="flex-1 min-w-0">
           <span className="block font-semibold text-[15px] sm:text-base">{tr.kind ? trDyn(`kind.${tr.kind}`, tr.kind) : t("tr.single")}</span>
-          <span className="block mt-0.5 text-[13px] text-soft leading-snug"><span>{formatTime(tr.startsAt)}</span><span className="text-muted"> {tr.location}</span></span>
+          <span className="block mt-0.5 text-[13px] text-soft leading-snug"><span>{formatTime(tr.startsAt)}</span><span className="text-muted"> {tr.location}</span>
+            {!past && laterOf(tr).length > 0 && <Repeat className="inline w-3.5 h-3.5 ml-1.5 -mt-0.5 text-muted" role="img" aria-label={t("tr.series")} />}</span>
         </span>
         <ChevronDown className={cn("w-5 h-5 text-muted transition-transform", openId === tr.id && "rotate-180")} aria-hidden />
       </button>
@@ -57,7 +73,7 @@ export default function TrainingsPage() {
           {canManage && (
             <div className="flex gap-2 pt-4 border-t border-line">
               <button className="btn-secondary" onClick={() => setEditing(tr)}><Pencil className="w-4 h-4" aria-hidden />{t("c.edit")}</button>
-              <button className="btn-danger" onClick={() => remove(tr)}><Trash2 className="w-4 h-4" aria-hidden />{t("c.delete")}</button>
+              <button className="btn-danger" onClick={() => (laterOf(tr).length ? setDeleting(tr) : remove(tr))}><Trash2 className="w-4 h-4" aria-hidden />{t("c.delete")}</button>
             </div>
           )}
         </div>
@@ -80,13 +96,26 @@ export default function TrainingsPage() {
 
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === "new" ? t("tr.newTitle") : t("tr.editTitle")}>
         {editing && (
-          <TrainingForm initial={editing === "new" ? undefined : editing} onCancel={() => setEditing(null)} onSubmit={async (input) => {
-            if (!team) return;
-            if (editing === "new") await createTraining(team.id, season?.id ?? null, input);
-            else await updateTraining(editing.id, input);
-            await mutate();
-            setEditing(null);
-          }} />
+          <TrainingForm initial={editing === "new" ? undefined : editing} laterInSeries={editing === "new" ? 0 : laterOf(editing).length} onCancel={() => setEditing(null)}
+            onSubmit={async (input, { dates, all }) => {
+              if (!team) return;
+              if (editing === "new") await createTrainings(team.id, season?.id ?? null, input, dates);
+              else if (all) {
+                const list = [editing, ...laterOf(editing)];
+                await updateTrainings(list.map((x) => x.id), shiftDates(editing.startsAt, input.startsAt, list.map((x) => x.startsAt)), input);
+              } else await updateTraining(editing.id, input);
+              await mutate();
+              setEditing(null);
+              announceChanges();
+            }} />
+        )}
+      </Modal>
+      <Modal open={deleting !== null} onClose={() => setDeleting(null)} title={t("c.delete")} size="sm">
+        {deleting && (
+          <div className="grid gap-2">
+            <button className="btn-secondary" onClick={() => remove(deleting)}>{t("tr.deleteOne")}</button>
+            <button className="btn-danger" onClick={() => remove(deleting, laterOf(deleting))}>{t("tr.deleteAll", { n: laterOf(deleting).length })}</button>
+          </div>
         )}
       </Modal>
     </div>

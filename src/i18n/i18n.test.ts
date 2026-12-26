@@ -23,6 +23,21 @@ describe("translations", () => {
       for (const v of Object.values(dict)) expect(v.trim().length).toBeGreaterThan(0);
     });
   }
+  // Words that really are the same in both languages. Anything else that equals the English text was forgotten.
+  const SAME: Record<string, string[]> = {
+    sq: ["c.live", "login.email", "me.minutes", "r.min", "s.contact.email", "st.a", "st.g", "st.min"],
+    mk: [],
+    de: ["c.live", "c.optional", "dash.form", "fmt.futsal", "kind.fitness", "l.formation", "level.elite", "me.training", "nav.training", "pf.name", "md.minute", "pf.position", "r.position", "tr.single", "tr.title"],
+    it: ["c.live", "fmt.futsal", "login.email", "login.password", "me.minutes", "me.no", "nav.home", "pub.home", "r.assistWord", "r.min", "s.account", "s.contact.email", "st.a", "st.g", "st.min"],
+    tr: ["dash.form", "fmt.futsal", "img.vs", "m.vs", "px.def", "st.a", "st.g"],
+  };
+  for (const [name, dict] of [["sq", sq], ["mk", mk], ["de", de], ["it", italian], ["tr", tr]] as const) {
+    it(`${name} is translated completely`, () => {
+      const allowed = new Set([...SAME[name], "r.pdf", "lp.tick.6", "lp.why.b3"]);
+      const forgotten = (Object.keys(en) as (keyof typeof en)[]).filter((k) => dict[k] === en[k] && !allowed.has(k));
+      expect(forgotten).toEqual([]);
+    });
+  }
   it("fills params and leaves unknown ones visible", () => {
     expect(fill("Hi {name}", { name: "Arben" })).toBe("Hi Arben");
     expect(fill("Hi {name}", {})).toBe("Hi {name}");

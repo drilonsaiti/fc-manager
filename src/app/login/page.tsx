@@ -3,7 +3,8 @@ import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
-import { createTeam, joinTeam } from "@/lib/db/teams";
+import { createTeam, joinTeam, deleteAccount } from "@/lib/db/teams";
+import { ask, ConfirmHost } from "@/components/ui/Confirm";
 import { friendlyError } from "@/lib/db/util";
 import { useAuth } from "@/contexts/AuthContext";
 import { readSecretParam, stripSecretParam } from "@/lib/utils/secretParam";
@@ -56,6 +57,12 @@ function Login() {
     // The reset link signs the coach in; they must still get to choose the new password first.
     if (!loading && userId && member && mode !== "reset") router.replace("/dashboard");
   }, [loading, userId, member, mode, router]);
+
+  async function removeAccount() {
+    if (busy || !(await ask({ text: t("s.deleteAccountHelp"), action: t("s.deleteAccount"), danger: true }))) return;
+    setBusy(true);
+    try { await deleteAccount(); await signOut(); } catch (err) { setError(friendlyError(err)); } finally { setBusy(false); }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -148,6 +155,7 @@ function Login() {
 
   return (
     <main className="min-h-dvh bg-ground lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <ConfirmHost />
       {/* The pitch: half the screen on a desktop, a band at the top on a phone. */}
       <div className="stripes relative overflow-hidden border-b lg:border-b-0 lg:border-r border-line px-5 lg:px-12 pt-[calc(1rem+env(safe-area-inset-top))] pb-7 lg:py-10 flex flex-col">
         <svg viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 w-full h-full text-chalk/[.13]" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
@@ -172,12 +180,14 @@ function Login() {
             </div>
           )}
 
-          {!loading && userId && !member && mode !== "reset" && (
+          {!loading && !busy && userId && !member && mode !== "reset" && (
             <div role="status" className="surface p-4 mb-6 text-sm space-y-2">
               <p className="text-card font-semibold">{t("login.noClub")}</p>
               {loadError && <p className="text-no">{t("login.loadFail", { error: loadError })}</p>}
               <p className="text-soft">{t("login.noClubHelp")}</p>
               <button type="button" className="underline underline-offset-4 text-soft hover:text-chalk" onClick={() => signOut()}>{t("login.otherAccount")}</button>
+              {/* Somebody who has left their last club can no longer reach Settings. */}
+              {!loadError && <button type="button" className="block underline underline-offset-4 text-soft hover:text-no" onClick={removeAccount}>{t("s.deleteAccount")}</button>}
             </div>
           )}
 

@@ -94,7 +94,7 @@ export function Landing() {
 
       <header className="lp-nav">
         <Link href="/" className="lp-brand"><Ball />FC Manager</Link>
-        <nav className="links" aria-label="Sections">
+        <nav className="links" aria-label={t("nav.main")}>
           <a href="#features">{t("lp.nav.features")}</a>
           <a href="#how">{t("lp.nav.how")}</a>
           {PUBLIC_DISCOVERY_ENABLED && <Link href="/teams">{t("lp.nav.teams")}</Link>}
@@ -115,8 +115,8 @@ export function Landing() {
             <span className="lp-eyebrow">{t("lp.hero.eyebrow")}</span>
             <h1 className="display" aria-label={`${t("lp.hero.l1")} ${t("lp.hero.l2a")} ${t("lp.hero.l2b")}`}>
               <span aria-hidden>
-                <span className="mask"><span className="ln" style={{ transform: ready ? "none" : "translateY(112%)", transition: "transform 1.1s var(--ease) .1s" }}>{t("lp.hero.l1")}</span></span>
-                <span className="mask"><span className="ln" style={{ transform: ready ? "none" : "translateY(112%)", transition: "transform 1.1s var(--ease) .24s" }}>
+                <span className="mask"><span className="ln" style={{ transform: ready ? "none" : "translateY(calc(100% + 0.6em))", transition: "transform 1.1s var(--ease) .1s" }}>{t("lp.hero.l1")}</span></span>
+                <span className="mask"><span className="ln" style={{ transform: ready ? "none" : "translateY(calc(100% + 0.6em))", transition: "transform 1.1s var(--ease) .24s" }}>
                   <span className="outline">{t("lp.hero.l2a")}</span> <span className="yellow">{t("lp.hero.l2b")}</span>
                 </span></span>
               </span>
@@ -230,7 +230,7 @@ export function Landing() {
         <section className="lp-num">
           <div className="wrap">
             <dl>
-              {([["0", 1], ["1", 2], ["3", 3], ["1", 4]] as const).map(([v, n], i) => (
+              {([["0", 1], ["1", 2], [String(LANGS.length), 3], ["1", 4]] as const).map(([v, n], i) => (
                 <div key={n} data-r style={{ "--d": `${i * 90}ms` } as React.CSSProperties}>
                   <dd>{v}</dd><dt>{t(`lp.num.${n}` as const)}</dt>
                 </div>

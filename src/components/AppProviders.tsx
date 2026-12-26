@@ -6,14 +6,14 @@ import { SWRConfig } from "swr";
 import { useLang } from "@/i18n";
 
 /**
- * The auth provider pulls in supabase-js (the largest client dependency). Two pages never sign
- * anyone in, so they are rendered without it and never download that code: the public player
- * page (/a/<token>), which most people open on a phone straight from a group chat, and the
+ * The auth provider pulls in supabase-js (the largest client dependency). Some pages never sign
+ * anyone in, so they are rendered without it and never download that code: the players' pages
+ * (/a/<token> and /me), which most people open on a phone straight from a group chat, and the
  * landing page. The exception is an email link from Supabase that falls back to the landing page
  * with a session in the address: that still has to be picked up.
  */
 const AuthProvider = dynamic(() => import("@/contexts/AuthContext").then((m) => m.AuthProvider));
-const needsAuth = (path: string | null) => path !== "/" && !path?.startsWith("/a/");
+const needsAuth = (path: string | null) => path !== "/" && path !== "/me" && !path?.startsWith("/a/");
 const noop = () => () => {};
 const sessionInUrl = () => /[#&](access_token|error_description)=/.test(window.location.hash);
 

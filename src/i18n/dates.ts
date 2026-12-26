@@ -66,3 +66,13 @@ export function dayParts(d: Date, locale: string): { weekday: string; day: numbe
   const l = langOf(locale);
   return { weekday: DAYS_SHORT[l][d.getDay()], day: d.getDate(), month: MONTHS_SHORT[l][d.getMonth()] };
 }
+
+/** "20 Dec – 3 Jan", or one day. `end` is the moment after the last day (midnight), as absences are stored. */
+export function formatSpan(start: Date, end: Date, locale: string): string {
+  const last = new Date(end.getTime() - 1);
+  const one = (d: Date) => { const { day, month } = dayParts(d, locale); return `${day} ${month}`; };
+  return start.toDateString() === last.toDateString() ? one(start) : `${one(start)} – ${one(last)}`;
+}
+
+/** "Tue" for 2 (0 is Sunday). */
+export const weekdayShort = (day: number, locale: string): string => DAYS_SHORT[langOf(locale)][day];

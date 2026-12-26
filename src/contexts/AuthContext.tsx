@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase/client";
 import { fetchClub, type Membership } from "@/lib/db/teams";
@@ -34,6 +34,7 @@ const AuthContext = createContext<Ctx | null>(null);
 
 interface Loaded { memberships: Membership[]; seasons: Season[]; error: string | null }
 const EMPTY: Loaded = { memberships: [], seasons: [], error: null };
+const failed = (e: unknown): Loaded => ({ ...EMPTY, error: friendlyError(e, e instanceof Error ? e.message : undefined) });
 const TEAM_KEY = "fcm:team";
 
 function storedTeam(): string | null {
@@ -68,23 +69,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const userId = session?.user.id ?? null;
 
+  /**
+   * Only the load that was started last may change what is shown. Signing up starts one before the
+   * new club exists; its "no club" must not win over the one that runs after the club was created.
+   */
+  const lastLoad = useRef(0);
+
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    loadClub(userId)
-      .then((data) => { if (!cancelled) setClub({ userId, data }); })
-      .catch((e) => { if (!cancelled) setClub({ userId, data: { ...EMPTY, error: friendlyError(e, e instanceof Error ? e.message : undefined) } }); });
+    const mine = ++lastLoad.current;
+    const show = (data: Loaded) => { if (!cancelled && mine === lastLoad.current) setClub({ userId, data }); };
+    loadClub(userId).then(show, (e) => show(failed(e)));
     return () => { cancelled = true; };
   }, [userId]);
 
   const reload = useCallback(async () => {
-    if (!userId) return;
-    const data = await loadClub(userId);
-    setClub({ userId, data });
-  }, [userId]);
+    // Asked, not remembered: during sign-up the caller still holds this function from before the sign-in.
+    const { data: { session: now } } = await supabase().auth.getSession();
+    if (!now) return;
+    const id = now.user.id, mine = ++lastLoad.current;
+    try {
+      const data = await loadClub(id);
+      if (mine === lastLoad.current) setClub({ userId: id, data });
+    } catch (e) {
+      // Keep what is there; but never stay on "loading" because this load replaced the first one.
+      if (mine === lastLoad.current) setClub((c) => (c?.userId === id ? c : { userId: id, data: failed(e) }));
+      throw e;
+    }
+  }, []);
 
   const signOut = useCallback(async () => {
     await supabase().auth.signOut();
+    lastLoad.current++;
     setClub(null);
   }, []);
 

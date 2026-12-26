@@ -1,0 +1,18 @@
+# Sends the reminders that are due (see "Reminders" in the README). Does nothing until the
+# repository has the variable APP_URL and the secret CRON_SECRET.
+name: reminders
+on:
+  schedule:
+    - cron: "23 * * * *" # once an hour
+  workflow_dispatch:
+permissions: {}
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      APP_URL: ${{ vars.APP_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - if: env.APP_URL != '' && env.CRON_SECRET != ''
+        run: curl -fsS --max-time 60 --retry 2 -H "Authorization: Bearer $CRON_SECRET" "${APP_URL%/}/api/reminders"

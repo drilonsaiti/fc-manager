@@ -2,17 +2,18 @@ import { supabase } from "@/lib/supabase/client";
 import { check, toDate, unwrap } from "./util";
 import type { AvailabilityStatus, EventKind, Response } from "@/types";
 
+// "*" and not a list of columns: the app then also starts on a database without the newest migration.
 const CONFIG = {
-  match: { table: "match_responses", key: "match_id", columns: "player_id, status, updated_at" },
-  training: { table: "training_responses", key: "training_id", columns: "player_id, status, attended, updated_at" },
+  match: { table: "match_responses", key: "match_id", columns: "*" },
+  training: { table: "training_responses", key: "training_id", columns: "*" },
 } as const;
 
-interface ResponseRow { player_id: string; status: AvailabilityStatus | null; attended?: boolean; updated_at: string }
+interface ResponseRow { player_id: string; status: AvailabilityStatus | null; attended?: boolean; updated_at: string; absence_id?: string | null }
 
 export async function listResponses(kind: EventKind, eventId: string): Promise<Response[]> {
   const c = CONFIG[kind];
   const rows = unwrap(await supabase().from(c.table).select(c.columns).eq(c.key, eventId)) as unknown as ResponseRow[];
-  return rows.map((r) => ({ playerId: r.player_id, status: r.status, attended: r.attended ?? false, updatedAt: toDate(r.updated_at) }));
+  return rows.map((r) => ({ playerId: r.player_id, status: r.status, attended: r.attended ?? false, updatedAt: toDate(r.updated_at), away: Boolean(r.absence_id) }));
 }
 
 /** Coach answering on a player's behalf (players answer through the public link). */
@@ -28,6 +29,14 @@ export async function setResponse(kind: EventKind, eventId: string, teamId: stri
 export async function setAttended(trainingId: string, teamId: string, playerId: string, attended: boolean): Promise<void> {
   check(await supabase().from("training_responses").upsert(
     { training_id: trainingId, team_id: teamId, player_id: playerId, attended },
+    { onConflict: "training_id,player_id" },
+  ));
+}
+
+/** Several players at once (everyone who said yes came). */
+export async function setAttendedAll(trainingId: string, teamId: string, playerIds: string[]): Promise<void> {
+  check(await supabase().from("training_responses").upsert(
+    playerIds.map((player_id) => ({ training_id: trainingId, team_id: teamId, player_id, attended: true })),
     { onConflict: "training_id,player_id" },
   ));
 }

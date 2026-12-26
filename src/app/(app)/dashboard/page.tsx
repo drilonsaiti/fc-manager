@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useAvailability, useEvents, useMatches, usePlayers, useTrainings } from "@/hooks/data";
 import { buildTeamSummary, resultLetter } from "@/features/stats/aggregate";
 import { computeScore, sortEvents } from "@/features/matchday/stats";
+import { TodoList } from "@/components/home/TodoList";
 import { AvailabilityPanel } from "@/components/availability/AvailabilityPanel";
 import { MatchList, MatchRow } from "@/components/ui/MatchRow";
 import { DateTile } from "@/components/ui/DateTile";
@@ -44,8 +45,10 @@ export default function DashboardPage() {
     <div>
       {/* The club name is already in the header and the sidebar. */}
       <h1 className="sr-only">{team?.name}</h1>
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10 items-start">
-        <div className="min-w-0 space-y-6">
+      {/* On a phone the to-do list comes first; on a desktop it is at the top of the right column. */}
+      <div className="grid gap-y-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] lg:gap-x-10 items-start">
+        {canManage && <TodoList matches={matches} trainings={trainings} players={players} className="min-w-0 lg:col-start-2" />}
+        <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1 lg:row-span-2">
           {live && <LiveMatch match={live} />}
           {next && <NextMatch match={next} players={players} onChange={() => mutate()} />}
           {!live && !next && (
@@ -54,7 +57,7 @@ export default function DashboardPage() {
           )}
         </div>
 
-        <div className="min-w-0 space-y-8">
+        <div className="min-w-0 space-y-8 lg:col-start-2">
           {nextTraining && (
             <Section title={t("dash.nextTraining")}>
               <Link href="/trainings" className="surface flex items-center gap-4 px-3 py-3.5 hover:border-chalk/30 transition-colors">

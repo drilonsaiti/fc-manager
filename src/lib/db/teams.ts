@@ -22,7 +22,7 @@ type TeamRow = {
   id: string; name: string; strict_links: boolean; default_format?: string; is_public?: boolean;
   slug?: string | null; logo_url?: string | null; city?: string; formats?: string[]; level?: string; bio?: string;
   contact_preference?: Team["contactPreference"]; public_schedule?: boolean; public_roster_count?: boolean; public_contact?: boolean;
-  created_by?: string | null;
+  created_by?: string | null; phone_prefix?: string; calendar_token?: string | null;
 };
 const toTeam = (r: TeamRow | undefined, fallbackId: string): Team => {
   const formats = (r?.formats ?? ["11v11"]).filter(isGameFormat);
@@ -33,10 +33,11 @@ const toTeam = (r: TeamRow | undefined, fallbackId: string): Team => {
     city: r?.city ?? "", formats: formats.length ? formats : ["11v11"], level: r?.level ?? "any", bio: r?.bio ?? "",
     contactPreference: r?.contact_preference ?? "in_app", publicSchedule: r?.public_schedule ?? false,
     publicRosterCount: r?.public_roster_count ?? false, publicContact: r?.public_contact ?? false,
-    createdBy: r?.created_by ?? null,
+    createdBy: r?.created_by ?? null, phonePrefix: r?.phone_prefix ?? "", calendarToken: r?.calendar_token ?? null,
   };
 };
-const TEAM_COLUMNS = "id, name, strict_links, default_format, is_public, slug, logo_url, city, formats, level, bio, contact_preference, public_schedule, public_roster_count, public_contact, created_by";
+/** Not a list of columns: the app then also starts on a database without the newest migration. */
+const TEAM_COLUMNS = "*";
 
 /**
  * Every team the user belongs to (U19, U17 ...) plus their seasons, in one round trip
@@ -109,6 +110,26 @@ export async function updatePublicProfile(teamId: string, input: {
 
 export async function setStrictLinks(teamId: string, strict: boolean): Promise<void> {
   check(await supabase().from("teams").update({ strict_links: strict }).eq("id", teamId));
+}
+
+/** Digits of the country code, without + or 00. Owners only. */
+export async function setPhonePrefix(teamId: string, prefix: string): Promise<void> {
+  check(await supabase().from("teams").update({ phone_prefix: prefix }).eq("id", teamId));
+}
+
+/** A new calendar address for the club; calendars that use the old one stop updating. */
+export async function resetCalendar(teamId: string): Promise<void> {
+  check(await supabase().rpc("reset_calendar", { p_team: teamId }));
+}
+
+/** Takes the signed-in person out of a club. Refused for its only owner. */
+export async function leaveTeam(teamId: string): Promise<void> {
+  check(await supabase().rpc("leave_team", { p_team: teamId }));
+}
+
+/** Deletes the signed-in person's account. Refused while they are the only owner of a club. There is no undo. */
+export async function deleteAccount(): Promise<void> {
+  check(await supabase().rpc("delete_account"));
 }
 
 export async function listMembers(teamId: string): Promise<Member[]> {

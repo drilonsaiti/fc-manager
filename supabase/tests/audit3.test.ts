@@ -12,7 +12,7 @@ describe("read policies", () => {
   it("are evaluated once per query, never per row", async () => {
     const rows = await run<{ tablename: string; qual: string }>(db, SYSTEM,
       "select tablename, qual from pg_policies where schemaname = 'public' and cmd = 'SELECT'");
-    expect(rows).toHaveLength(13);
+    expect(rows).toHaveLength(14);
     for (const r of rows) {
       expect(r.qual, r.tablename).toMatch(/ANY \(ARRAY\(\s*SELECT app\.my_(owned_)?teams\(\)/);
       expect(r.qual, r.tablename).not.toMatch(/is_member|can_manage|is_owner/);
